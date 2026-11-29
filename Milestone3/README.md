@@ -4,7 +4,7 @@ A Streamlit assistant that answers Formula 1 questions from the Milestone 2 know
 the Milestone 1 podium model's predictions. The knowledge graph and the podium model supply the facts; the language
 model only turns those facts into sentences.
 
-> Status: **Phase 0 (setup)**. Sections marked *(to do)* are filled in as the phases are finished.
+> Status: **Phase 0 (setup) done**: graph loaded and `scripts/check_setup.py` passes 5 of 5. Next: Phase 1 (intents and Cypher templates). Sections marked *(to do)* are filled in as the phases are finished.
 
 ## Layout
 

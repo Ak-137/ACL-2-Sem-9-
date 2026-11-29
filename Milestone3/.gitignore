@@ -1,0 +1,21 @@
+# secrets: never committed
+.env
+config.txt
+.streamlit/secrets.toml
+
+# local environment and caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# scratch folder of scripts/export_ms1_model.py
+.export_run/
+
+# turn logs may hold prompts and answers; keep the folder, not the files
+logs/*
+!logs/.gitkeep
+
+# local working notes and course material (not part of the submission)
+claude outputs/
+Project Material/

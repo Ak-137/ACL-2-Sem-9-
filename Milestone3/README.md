@@ -1,0 +1,59 @@
+# Graph-RAG F1 Assistant — CSEN 903 (ACL) Milestone 3
+
+A Streamlit assistant that answers Formula 1 questions from the Milestone 2 knowledge graph (Neo4j) and explains
+the Milestone 1 podium model's predictions. The knowledge graph and the podium model supply the facts; the language
+model only turns those facts into sentences.
+
+> Status: **Phase 0 (setup)**. Sections marked *(to do)* are filled in as the phases are finished.
+
+## Layout
+
+```
+Milestone3/
+├── scripts/
+│   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
+│   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
+│   └── check_setup.py        # checks secrets, graph, Groq models, saved model, feature table
+├── models/podium_model.joblib  # saved MS1 pipeline, features, threshold, SHAP/LIME backgrounds
+├── data/feature_table.csv      # leakage-safe pre-race features of every driver-race 2003-2024
+├── logs/                       # one JSONL line per chat turn (git-ignored)
+├── .env.example                # copy to .env and add your Groq key (never committed)
+├── config.example.txt          # copy to config.txt and add your Neo4j password (never committed)
+└── requirements.txt
+```
+
+## Setup (Windows, Python 3.12)
+
+Run every command from the `Milestone3` folder.
+
+1. **Python environment**
+   ```
+   py -3.12 -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   ```
+2. **Neo4j and the graph**: install Neo4j Desktop, create and start a local instance, then copy
+   `config.example.txt` to `config.txt` and put that instance's password in it. Build the graph (takes a few minutes):
+   ```
+   .venv\Scripts\python scripts\build_graph.py
+   ```
+   It must end with `51,113 nodes, 163,510 relationships`.
+3. **Groq key**: copy `.env.example` to `.env` and paste your key from https://console.groq.com/keys.
+4. **Check everything**:
+   ```
+   .venv\Scripts\python scripts\check_setup.py
+   ```
+
+## Required statements
+
+- **The graph schema is unchanged.** The graph is built by `../Milestone2/Create_kg.py` exactly as submitted for
+  Milestone 2; no label, relationship or property was renamed, removed or added.
+- **How the pre-race features are computed.** The 18 features come from the Milestone 1 notebook (`../f1_podium.ipynb`)
+  with its leakage rules: every value uses only races strictly before the scored race (rolling and expanding values
+  are shifted by one race; standings are those after the previous race of the same season). Features that need data
+  outside the graph (standings) are computed from the Milestone 1 CSVs, not added to the graph.
+  `scripts/export_ms1_model.py` saved them for every driver-race of 2003-2024 in `data/feature_table.csv`. *(details to do)*
+- **Which questions are refused.** *(to do)*
+
+## Running the app *(to do)*
+
+## Report *(to do)*

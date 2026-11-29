@@ -14,6 +14,7 @@ runs one extra cell that writes:
 
 Run from the Milestone3 folder:   .venv\\Scripts\\python scripts\\export_ms1_model.py
 """
+import os
 import shutil
 import sys
 import time
@@ -104,6 +105,10 @@ def main():
     if RUN_DIR.exists():
         shutil.rmtree(RUN_DIR)
     shutil.copytree(REPO / "data" / "raw", RUN_DIR / "data" / "raw")
+
+    # the notebook kernel starts the first `python` on PATH: put this environment's Python first, so the notebook
+    # runs with the same packages (and the same scikit-learn) as the app
+    os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.environ.get("PATH", "")
 
     nb = nbformat.read(NOTEBOOK, as_version=4)
     nb.cells.append(nbformat.v4.new_code_cell(EXPORT_CELL.replace("__M3__", str(M3))))

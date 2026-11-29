@@ -1,36 +1,36 @@
-# Milestone 3 environment (Python 3.12). Exact versions are pinned after the first install, because the saved
-# MS1 model must be loaded with the same scikit-learn version it was saved with.
+# Milestone 3 environment (Python 3.12), pinned on 2026-11-29. Keep scikit-learn at this version: the saved
+# MS1 model (models/podium_model.joblib) was saved with it, and pickled models are version-sensitive.
 
 # MS1 podium model and its explanations (same libraries as the MS1 notebook)
-pandas
-numpy
-scipy
-scikit-learn
-shap
-lime
-torch
-matplotlib
-seaborn
-joblib
+pandas==3.1.1
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+shap==0.54.1
+lime==0.2.0.1
+torch==2.15.0
+matplotlib==3.11.2
+seaborn==0.13.2
+joblib==1.6.0
 
 # knowledge graph
-neo4j
+neo4j==6.4.1
 
 # language models (Groq, as in Labs 7-8)
-langchain-groq
-langchain-core
-groq
-python-dotenv
+langchain-groq==1.2.1
+langchain-core==1.8.5
+groq==1.7.0
+python-dotenv==1.2.4
 
 # intent classification and entity matching
-sentence-transformers
-rapidfuzz
+sentence-transformers==6.3.0
+rapidfuzz==3.14.6
 
 # application
-streamlit
-networkx
+streamlit==1.67.0
+networkx==3.7
 
 # only for scripts/export_ms1_model.py (runs the MS1 notebook once)
-nbformat
-nbconvert
-ipykernel
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0

@@ -16,12 +16,13 @@ from pathlib import Path
 M3 = Path(__file__).resolve().parents[1]
 REPO = M3.parent
 
-# models compared in the LLM layer (decision D18): three families (Meta, OpenAI, Alibaba), 8B to 70B
+# models compared in the LLM layer (decision D18): three families (SDAIA, OpenAI, Alibaba), 7B to 120B.
+# Only the chat models this Groq account can use (checked 2026-11-29: the Llama chat models are not offered to it).
 MODELS = {
-    "llama-3.1-8b-instant": {},                                                        # Meta, small
+    "allam-2-7b": {},                                                                  # SDAIA ALLaM, small
     "openai/gpt-oss-20b": {"reasoning_effort": "low", "reasoning_format": "hidden"},   # OpenAI, medium
-    "qwen/qwen3.8-27b": {"reasoning_format": "hidden"},                                # Alibaba, medium (preview)
-    "llama-3.3-70b-versatile": {},                                                     # Meta, large
+    "qwen/qwen3.8-27b": {"reasoning_format": "hidden"},                                # Alibaba Qwen, medium (preview)
+    "openai/gpt-oss-120b": {"reasoning_effort": "low", "reasoning_format": "hidden"},  # OpenAI, large
 }
 
 

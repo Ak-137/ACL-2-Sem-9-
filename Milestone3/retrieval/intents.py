@@ -121,8 +121,8 @@ INTENTS = {
     "qualifying_grid": {
         "description": "Qualifying and the starting grid: pole positions, places gained from grid to finish, "
                        "Q3 appearances, the qualifying order of a race.",
-        "scope": "Pole = fastest in qualifying (qualifying data 1994-2024, Q3 from 2006); "
-                 "places gained use the actual starting grid.",
+        "scope": "Pole = fastest in qualifying (qualifying data 1994-2024, Q3 from 2006); places gained use the "
+                 "actual starting grid, and drivers who started from the pit lane are left out.",
         "brief": {"row": "Qualifying and grid", "new_vs_ms2": True, "multi_hop": True, "multi_entity": True},
         "metrics": {
             "most_gained": metric([r"\bgained\b", r"\bplaces\b", r"\bpositions gained\b", r"\bmade up\b"], ["race"]),

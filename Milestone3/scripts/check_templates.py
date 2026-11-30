@@ -181,14 +181,17 @@ def csv_answer(question, c, e):
     if question.startswith("Who won the 2019"):
         return {"driver": race[race.position == 1].full.iloc[0]}
     if question.startswith("Who was on the podium"):
-        return {"driver": list(race[race.position <= 3].sort_values("position").full)}
+        return {"driver": list(race[race.position <= 3].sort_values(["position", "full"]).full)}
     if question.startswith("Which races were held at Imola"):
         return {"total_races": len(years(c["races"][c["races"].circuitId == e["circuit"]], e))}
     if question.startswith("Where is the Suzuka"):
         return {"country": c["circuits"].set_index("circuitId").loc[e["circuit"], "country"]}
     if question.startswith("Which driver gained the most"):
-        d = race[(race.grid > 0) & race.position.notna()]
-        return {"places_gained": int((d.grid - d.position).max())}
+        last_slot = race.grid.max()                       # pit-lane start = last grid slot + 1 (MS1 D5, decision D38)
+        d = race[race.position.notna()].copy()
+        d["start"] = d.grid.where(~((d.grid == 0) & (d.laps > 0)), last_slot + 1)
+        d = d[d.start > 0]
+        return {"places_gained": int((d.start - d.position).max())}
     if question.startswith("Who took pole"):
         return {"driver": q[(q.raceId == e["race"]) & (q.position == 1)].full.iloc[0]}
     if question.startswith("How many pole positions"):
@@ -241,6 +244,15 @@ def csv_answer(question, c, e):
         return {"nationality": c["drivers"].set_index("driverId").loc[e["driver"], "nationality"]}
     return {}
 
+
+# Extra cases for the counting-rule additions to D9 (checked like the examples, against the CSVs)
+REGRESSION_CASES = [
+    # D39: two drivers shared car #20 and both are credited with 1st, so the podium has 4 drivers
+    ("race_facts", "Who was on the podium at the 1957 British Grand Prix?", {"race": (1957, "British Grand Prix")}),
+    # D38: a pit-lane starter counts from behind the last grid slot
+    ("qualifying_grid", "Which driver gained the most places from the grid at the 2019 Russian Grand Prix?",
+     {"race": (2019, "Russian Grand Prix")}),
+]
 
 # One set of entities per intent that fills every slot its metrics need: used to run EVERY template once
 SMOKE_ENTITIES = {
@@ -312,13 +324,13 @@ def main():
     driver = GraphDatabase.driver(config["URI"], auth=(config["USERNAME"], config["PASSWORD"]))
     passed, subgraphs, total = 0, 0, 0
     with driver.session(**({"database": config["DATABASE"]} if config.get("DATABASE") else {})) as session:
-        for intent, spec in INTENTS.items():
-            if not spec["metrics"] or intent == "predict_podium":
-                continue
-            for question, _ in spec["examples"]:
+        examples = [(intent, question, EXAMPLE_ENTITIES[question]) for intent, spec in INTENTS.items()
+                    if spec["metrics"] and intent != "predict_podium" for question, _ in spec["examples"]]
+        for group in (examples, REGRESSION_CASES):
+            for intent, question, refs in group:
                 total += 1
                 metric = pick_metric(intent, question)
-                entities = resolve(session, EXAMPLE_ENTITIES[question])
+                entities = resolve(session, refs)
                 missing = missing_slots(intent, metric, entities)
                 cypher, params, rows = run_template(session, intent, metric, entities)
                 expected = csv_answer(question, csv, entities)
@@ -352,7 +364,8 @@ def main():
                     print("       " + cypher.replace("\n", "\n       "))
         ran, problems = check_all_templates(session)
     driver.close()
-    print(f"\n{passed} of {total} examples return rows that match the CSVs | {subgraphs} subgraphs drawn")
+    print(f"\n{passed} of {total} checks (36 examples + {len(REGRESSION_CASES)} rule cases) return rows that match "
+          f"the CSVs | {subgraphs} subgraphs drawn")
     print(f"{ran} of {len(TEMPLATES)} templates ran | rule problems: {len(problems)}")
     for problem in problems:
         print(f"   {problem}")

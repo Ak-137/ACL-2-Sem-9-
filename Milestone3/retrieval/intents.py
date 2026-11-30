@@ -99,7 +99,8 @@ INTENTS = {
     "race_facts": {
         "description": "Facts about one race or one circuit: the winner, the podium, the races held at a circuit, "
                        "where a circuit is.",
-        "scope": "Grand Prix races 1950-2024 as stored in the graph (sprint races are not included).",
+        "scope": "Grand Prix races 1950-2024 as stored in the graph (sprint races are not included). In the 1950s two "
+                 "drivers could share one car (same car number); every driver credited with a position is listed.",
         "brief": {"row": "Race and circuit facts", "new_vs_ms2": True, "multi_hop": True, "multi_entity": False},
         "metrics": {
             "circuit_location": metric([r"\bwhere is\b", r"\blocated\b", r"\bwhich (country|city)\b", r"\blocation\b"],
@@ -122,7 +123,7 @@ INTENTS = {
         "description": "Qualifying and the starting grid: pole positions, places gained from grid to finish, "
                        "Q3 appearances, the qualifying order of a race.",
         "scope": "Pole = fastest in qualifying (qualifying data 1994-2024, Q3 from 2006); places gained use the "
-                 "actual starting grid, and drivers who started from the pit lane are left out.",
+                 "actual starting grid, and a pit-lane start counts as starting behind the last grid slot.",
         "brief": {"row": "Qualifying and grid", "new_vs_ms2": True, "multi_hop": True, "multi_entity": True},
         "metrics": {
             "most_gained": metric([r"\bgained\b", r"\bplaces\b", r"\bpositions gained\b", r"\bmade up\b"], ["race"]),
@@ -165,7 +166,9 @@ INTENTS = {
         "description": "Whole seasons: who scored the most points, which drivers raced (optionally of one nationality "
                        "or team), how many races there were, who changed teams between two seasons.",
         "scope": "Points = Grand Prix points as recorded: before 1991 only a driver's best results counted and sprint "
-                 "points (2021-2024) are not in the graph, so totals can differ from the official standings.",
+                 "points (2021-2024) are not in the graph, so totals can differ from the official standings. A renamed "
+                 "team (e.g. Renault to Alpine) is a different constructor in the graph, so its drivers count as "
+                 "changing teams.",
         "brief": {"row": "Season and history", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
         "metrics": {
             "team_changes": metric([r"\bchang(ed|es|ing) teams?\b", r"\bswitch(ed|es)? teams?\b", r"\bteam changes\b",

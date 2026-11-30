@@ -6,11 +6,12 @@ One template per (intent, metric) of retrieval/intents.py. Every template follow
   * Milestone 2 labels, relationship names and directions; named columns.
   * Ends with LIMIT or returns one aggregated row (decision D35): a race's podium and top 10, rankings 10,
     full lists 30. A list row also carries the list's total, so a cut list says "30 of 59".
-  * Counting rules of decision D9 and its additions:
-      win = position 1; podium = position 1-3, every credited driver (shared cars in 1950-60, D39); a start = any
-      entry except Did not qualify / Did not prequalify / Withdrew ($non_start); races are counted with DISTINCT
-      (shared cars); average finish = positionOrder over every start; pole = qualifying position 1; places gained
-      use the starting grid, a pit-lane start counting as the last grid slot + 1 (as in Milestone 1, D38).
+  * Counting rules of decision D9:
+      win = position 1; podium = position 1-3; a start = any entry except Did not qualify / Did not prequalify /
+      Withdrew ($non_start); races are counted with DISTINCT (shared cars); average finish = positionOrder over every
+      start; pole = qualifying position 1; places gained = grid - position.
+  * "For now" (decisions D36-D43, 1 Dec): no other condition and no recoding. Every row the graph returns is shown
+    as stored (red-flag stops, renamed teams, grid 0 for pit-lane starts, shared cars ...).
   * Metrics that show a subgraph (decision D10) also have a "subgraph" query that returns paths (at most 20 records)
     for the drawing, node table, edge table and relationship statements of the chat's retrieval trace.
 
@@ -188,14 +189,14 @@ WHERE """ + YEARS + """
 WITH p, r ORDER BY r.date
 RETURN p
 LIMIT 20"""),
-    # every driver credited with 1st-3rd: in 18 races of 1950-60 two drivers shared a car (same car_number), so a
-    # podium can have more than 3 drivers (decision D39); LIMIT 10 instead of 3
+    # shows every row the graph has for positions 1-3 (in 18 races of 1950-60 that is more than 3 rows), so the
+    # LIMIT is 10, not 3: a LIMIT of 3 would hide rows of the graph (decision D39, "for now": graph output as is)
     ("race_facts", "podium"): template(f"""
 MATCH (r:Race {{raceId: $race}})-[:AT_CIRCUIT]->(c:Circuit), (r)<-[:FOR_RACE]-(res:Result)-[:BY_DRIVER]->(d:Driver),
       (res)-[:FOR_CONSTRUCTOR]->(co:Constructor)
 WHERE res.position <= 3
 RETURN r.year AS season, r.name AS race, c.circuit_name AS circuit, res.position AS position,
-       {DRIVER} AS driver, co.constructor_name AS team, res.number AS car_number, res.time AS race_time
+       {DRIVER} AS driver, co.constructor_name AS team, res.time AS race_time
 ORDER BY position, driver
 LIMIT 10""", subgraph="""
 MATCH p1 = (res:Result)-[:FOR_RACE]->(r:Race {raceId: $race})-[:AT_CIRCUIT]->(:Circuit)
@@ -209,7 +210,7 @@ MATCH (r:Race {{raceId: $race}})-[:AT_CIRCUIT]->(c:Circuit), (r)<-[:FOR_RACE]-(r
       (res)-[:FOR_CONSTRUCTOR]->(co:Constructor)
 WHERE res.position = 1
 RETURN r.year AS season, r.name AS race, c.circuit_name AS circuit, {DRIVER} AS driver,
-       co.constructor_name AS team, res.number AS car_number, res.time AS race_time, res.grid AS started_from
+       co.constructor_name AS team, res.time AS race_time, res.grid AS started_from
 LIMIT 3""", subgraph="""
 MATCH p1 = (res:Result)-[:FOR_RACE]->(r:Race {raceId: $race})-[:AT_CIRCUIT]->(:Circuit)
 WHERE res.position = 1
@@ -218,21 +219,15 @@ RETURN p1, p2, p3
 LIMIT 20"""),
 
     # -------------------------------------------------------------------------------------------- qualifying_grid
-    # a pit-lane start (grid 0 with laps driven) counts as the last grid slot + 1, as in Milestone 1 (decision D38)
+    # places gained = grid - position exactly as stored ("for now": no recode of grid 0, decision D38); a driver with
+    # no classified position has a null gain, which max() skips
     ("qualifying_grid", "most_gained"): template(f"""
-MATCH (r:Race {{raceId: $race}})<-[:FOR_RACE]-(x:Result)
-WITH r, max(x.grid) AS last_slot
-MATCH (r)<-[:FOR_RACE]-(res:Result)
-WHERE res.position IS NOT NULL
-WITH r, last_slot, res, CASE WHEN res.grid = 0 AND res.laps > 0 THEN last_slot + 1 ELSE res.grid END AS start_slot
-WHERE start_slot > 0
-WITH r, last_slot, max(start_slot - res.position) AS best
+MATCH (r:Race {{raceId: $race}})<-[:FOR_RACE]-(res:Result)
+WITH r, max(res.grid - res.position) AS best
 MATCH (r)<-[:FOR_RACE]-(res:Result)-[:BY_DRIVER]->(d:Driver), (res)-[:FOR_CONSTRUCTOR]->(co:Constructor)
-WHERE res.position IS NOT NULL
-WITH r, best, d, co, res, CASE WHEN res.grid = 0 AND res.laps > 0 THEN last_slot + 1 ELSE res.grid END AS start_slot
-WHERE start_slot > 0 AND start_slot - res.position = best
+WHERE res.grid - res.position = best
 RETURN r.year AS season, r.name AS race, {DRIVER} AS driver, co.constructor_name AS team,
-       start_slot AS started_from, res.grid = 0 AS pit_lane_start, res.position AS finish, best AS places_gained
+       res.grid AS grid, res.position AS finish, best AS places_gained
 ORDER BY finish
 LIMIT 10"""),
     ("qualifying_grid", "q3"): template(f"""

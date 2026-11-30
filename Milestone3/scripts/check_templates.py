@@ -187,11 +187,8 @@ def csv_answer(question, c, e):
     if question.startswith("Where is the Suzuka"):
         return {"country": c["circuits"].set_index("circuitId").loc[e["circuit"], "country"]}
     if question.startswith("Which driver gained the most"):
-        last_slot = race.grid.max()                       # pit-lane start = last grid slot + 1 (MS1 D5, decision D38)
-        d = race[race.position.notna()].copy()
-        d["start"] = d.grid.where(~((d.grid == 0) & (d.laps > 0)), last_slot + 1)
-        d = d[d.start > 0]
-        return {"places_gained": int((d.start - d.position).max())}
+        d = race[race.position.notna()]                   # grid - position as stored ("for now", decision D38)
+        return {"places_gained": int((d.grid - d.position).max())}
     if question.startswith("Who took pole"):
         return {"driver": q[(q.raceId == e["race"]) & (q.position == 1)].full.iloc[0]}
     if question.startswith("How many pole positions"):
@@ -245,11 +242,11 @@ def csv_answer(question, c, e):
     return {}
 
 
-# Extra cases for the counting-rule additions to D9 (checked like the examples, against the CSVs)
+# Extra cases for the "for now" choice (D36-D43: graph output as is), checked like the examples against the CSVs
 REGRESSION_CASES = [
-    # D39: two drivers shared car #20 and both are credited with 1st, so the podium has 4 drivers
+    # D39: the graph has 4 rows for positions 1-3 (Moss and Brooks shared car #20); all 4 must be shown
     ("race_facts", "Who was on the podium at the 1957 British Grand Prix?", {"race": (1957, "British Grand Prix")}),
-    # D38: a pit-lane starter counts from behind the last grid slot
+    # D38: grid 0 (Albon's pit-lane start) is used as stored, not recoded
     ("qualifying_grid", "Which driver gained the most places from the grid at the 2019 Russian Grand Prix?",
      {"race": (2019, "Russian Grand Prix")}),
 ]

@@ -2,7 +2,8 @@
 
 For each example it:
   1. resolves the entities by hand (the entity extractor comes in Phase 2), e.g. "leclerc" -> driverId 844;
-  2. picks the metric with the intent's keywords and runs that Cypher template (and its subgraph query, if any);
+  2. runs the query the example names (the LLM query selector is checked separately, scripts/check_query_selector.py)
+     and its subgraph query, if any;
   3. computes the same answer a second, independent way: with pandas on the raw Kaggle CSVs in ../data/raw.
 The example passes when the graph returns rows and the graph answer equals the CSV answer.
 
@@ -20,7 +21,7 @@ sys.path.insert(0, str(M3))
 
 from neo4j import GraphDatabase                                          # noqa: E402
 
-from retrieval.intents import INTENTS, pick_metric                       # noqa: E402
+from retrieval.intents import INTENTS                                    # noqa: E402
 from retrieval.templates import (NON_START, SLOTS, TEMPLATES, missing_slots, run_subgraph,   # noqa: E402
                                  run_template)
 
@@ -245,13 +246,13 @@ def csv_answer(question, c, e):
 # Extra cases for the "for now" choice (D36-D43: graph output as is), checked like the examples against the CSVs
 REGRESSION_CASES = [
     # D39: the graph has 4 rows for positions 1-3 (Moss and Brooks shared car #20); all 4 must be shown
-    ("race_facts", "Who was on the podium at the 1957 British Grand Prix?", {"race": (1957, "British Grand Prix")}),
+    ("race_facts", "podium", "Who was on the podium at the 1957 British Grand Prix?", {"race": (1957, "British Grand Prix")}),
     # D38: grid 0 (Albon's pit-lane start) is used as stored, not recoded
-    ("qualifying_grid", "Which driver gained the most places from the grid at the 2019 Russian Grand Prix?",
+    ("qualifying_grid", "most_gained", "Which driver gained the most places from the grid at the 2019 Russian Grand Prix?",
      {"race": (2019, "Russian Grand Prix")}),
 ]
 
-# One set of entities per intent that fills every slot its metrics need: used to run EVERY template once
+# One set of entities per intent that fills every slot its queries need: used to run EVERY template once
 SMOKE_ENTITIES = {
     "driver_performance": {"driver": "hamilton", "season": 2020},
     "constructor_performance": {"constructor": "ferrari", "season": 2019},
@@ -282,15 +283,15 @@ def rule_problems(name, cypher):
 def check_all_templates(session):
     """Run every template once (not only the examples) and check the rules of the brief."""
     problems, ran = [], 0
-    for (intent, metric), spec in TEMPLATES.items():
-        name = f"{intent}.{metric}"
+    for (intent, query_id), spec in TEMPLATES.items():
+        name = f"{intent}.{query_id}"
         problems += rule_problems(name, spec["cypher"])
         if spec["subgraph"] and not spec["subgraph"].rstrip().splitlines()[-1].strip().startswith("LIMIT"):
             problems.append(f"{name}: subgraph query does not end with LIMIT")
         try:
             entities = resolve(session, SMOKE_ENTITIES[intent])
-            _, _, rows = run_template(session, intent, metric, entities)
-            graph = run_subgraph(session, intent, metric, entities)
+            _, _, rows = run_template(session, intent, query_id, entities)
+            graph = run_subgraph(session, intent, query_id, entities)
             ran += 1
             if not rows:
                 problems.append(f"{name}: no rows for {SMOKE_ENTITIES[intent]}")
@@ -299,7 +300,7 @@ def check_all_templates(session):
         except Exception as error:                                          # noqa: BLE001 - report any Cypher error
             problems.append(f"{name}: {type(error).__name__}: {error}")
     missing = [f"{i}.{m}" for i, s in INTENTS.items() if i not in ("out_of_scope", "predict_podium")
-               for m in s["metrics"] if (i, m) not in TEMPLATES]
+               for m in s["queries"] if (i, m) not in TEMPLATES]
     problems += [f"{name}: no template" for name in missing]
     return ran, problems
 
@@ -321,15 +322,14 @@ def main():
     driver = GraphDatabase.driver(config["URI"], auth=(config["USERNAME"], config["PASSWORD"]))
     passed, subgraphs, total = 0, 0, 0
     with driver.session(**({"database": config["DATABASE"]} if config.get("DATABASE") else {})) as session:
-        examples = [(intent, question, EXAMPLE_ENTITIES[question]) for intent, spec in INTENTS.items()
-                    if spec["metrics"] and intent != "predict_podium" for question, _ in spec["examples"]]
+        examples = [(intent, query_id, question, EXAMPLE_ENTITIES[question]) for intent, spec in INTENTS.items()
+                    if spec["queries"] and intent != "predict_podium" for question, query_id in spec["examples"]]
         for group in (examples, REGRESSION_CASES):
-            for intent, question, refs in group:
+            for intent, query_id, question, refs in group:
                 total += 1
-                metric = pick_metric(intent, question)
                 entities = resolve(session, refs)
-                missing = missing_slots(intent, metric, entities)
-                cypher, params, rows = run_template(session, intent, metric, entities)
+                missing = missing_slots(intent, query_id, entities)
+                cypher, params, rows = run_template(session, intent, query_id, entities)
                 expected = csv_answer(question, csv, entities)
                 checks = []
                 for column, value in expected.items():
@@ -340,11 +340,11 @@ def main():
                     else:
                         got = rows[0].get(column) if rows else None
                     checks.append((column, got, value, same(got, value)))
-                graph = run_subgraph(session, intent, metric, entities)
+                graph = run_subgraph(session, intent, query_id, entities)
                 ok = bool(rows) and not missing and bool(expected) and all(c[3] for c in checks) \
                     and (graph is None or bool(graph["edges"]))
                 passed += ok
-                print(f"\n[{'OK ' if ok else 'FAIL'}] {intent}.{metric}   \"{question}\"")
+                print(f"\n[{'OK ' if ok else 'FAIL'}] {intent}.{query_id}   \"{question}\"")
                 print(f"       params: { {k: v for k, v in params.items() if v is not None and k != 'non_start'} }"
                       + (f"   MISSING {missing}" if missing else ""))
                 for row in rows[:3]:

@@ -1,6 +1,7 @@
 """Cypher templates of the graph retrieval layer (Phase 1, step 1.2).
 
-One template per (intent, metric) of retrieval/intents.py. Every template follows the same rules:
+One template per (intent, query) of retrieval/intents.py; the LLM query selector (retrieval/query_selector.py) picks
+which one runs. Every template follows the same rules:
   * Only parameters ($driver, $season ...): user text is never put into the Cypher. Parameters are IDs and years
     (decision D34).
   * Milestone 2 labels, relationship names and directions; named columns.
@@ -12,7 +13,7 @@ One template per (intent, metric) of retrieval/intents.py. Every template follow
       start; pole = qualifying position 1; places gained = grid - position.
   * "For now" (decisions D36-D43, 1 Dec): no other condition and no recoding. Every row the graph returns is shown
     as stored (red-flag stops, renamed teams, grid 0 for pit-lane starts, shared cars ...).
-  * Metrics that show a subgraph (decision D10) also have a "subgraph" query that returns paths (at most 20 records)
+  * Queries that show a subgraph (decision D10) also have a "subgraph" query that returns paths (at most 20 records)
     for the drawing, node table, edge table and relationship statements of the chat's retrieval trace.
 
 A missing optional slot is passed as null and every filter reads "($x IS NULL OR ...)", so one template answers a
@@ -464,9 +465,9 @@ LIMIT 1"""),
 # out_of_scope has no template (the assistant refuses); predict_podium uses the saved model (Phase 4).
 
 
-def missing_slots(intent, metric, entities):
-    """Required slots of the metric that the message did not give: the assistant asks for these."""
-    return [slot for slot in INTENTS[intent]["metrics"][metric]["required"] if entities.get(slot) is None]
+def missing_slots(intent, query_id, entities):
+    """Required slots of the query that the message did not give: the assistant asks for these."""
+    return [slot for slot in INTENTS[intent]["queries"][query_id]["required"] if entities.get(slot) is None]
 
 
 def build_params(entities):
@@ -487,9 +488,9 @@ def plain(value):
     return value
 
 
-def run_template(session, intent, metric, entities):
-    """Run the template of (intent, metric) with the entities. Returns (cypher, params, rows)."""
-    cypher = TEMPLATES[(intent, metric)]["cypher"]
+def run_template(session, intent, query_id, entities):
+    """Run the template of (intent, query) with the entities. Returns (cypher, params, rows)."""
+    cypher = TEMPLATES[(intent, query_id)]["cypher"]
     params = build_params(entities)
     rows = [{key: plain(value) for key, value in record.items()} for record in session.run(cypher, params)]
     return cypher, params, rows
@@ -513,9 +514,9 @@ def node_name(node):
     return label, names.get(label, label)
 
 
-def run_subgraph(session, intent, metric, entities):
-    """Run the subgraph query of a list-type metric. Returns nodes, edges and relationship statements (or None)."""
-    cypher = TEMPLATES[(intent, metric)]["subgraph"]
+def run_subgraph(session, intent, query_id, entities):
+    """Run the subgraph query of a list-type query. Returns nodes, edges and relationship statements (or None)."""
+    cypher = TEMPLATES[(intent, query_id)]["subgraph"]
     if cypher is None:
         return None
     nodes, edges = {}, {}

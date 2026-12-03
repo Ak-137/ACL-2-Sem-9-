@@ -4,16 +4,22 @@ A Streamlit assistant that answers Formula 1 questions from the Milestone 2 know
 the Milestone 1 podium model's predictions. The knowledge graph and the podium model supply the facts; the language
 model only turns those facts into sentences.
 
-> Status: **Phase 0 (setup) done**: graph loaded and `scripts/check_setup.py` passes 5 of 5. Next: Phase 1 (intents and Cypher templates). Sections marked *(to do)* are filled in as the phases are finished.
+> Status: **Phase 1 in progress.** Done: setup (5 of 5 checks), the 11 intents with their 47 queries (`retrieval/intents.py`), the Cypher templates (`retrieval/templates.py`, every example checked against the raw CSVs) and the LLM that picks the query inside an intent (`retrieval/query_selector.py`). Sections marked *(to do)* are filled in as the phases are finished.
 
 ## Layout
 
 ```
 Milestone3/
+├── retrieval/
+│   ├── intents.py            # the 11 intents: their queries (with a one-line description each), slots, scope, examples
+│   ├── templates.py          # one parameterised Cypher template per query (+ subgraph queries for list answers)
+│   └── query_selector.py     # the LLM picks which query of the intent answers the question (or NONE -> rephrase)
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
-│   └── check_setup.py        # checks secrets, graph, Groq models, saved model, feature table
+│   ├── check_setup.py        # checks secrets, graph, Groq models, saved model, feature table
+│   ├── check_templates.py    # runs every example question and compares the answer with the raw CSVs (pandas)
+│   └── check_query_selector.py  # accuracy of the LLM query selector per model
 ├── models/podium_model.joblib  # saved MS1 pipeline, features, threshold, SHAP/LIME backgrounds
 ├── data/feature_table.csv      # leakage-safe pre-race features of every driver-race 2003-2024
 ├── logs/                       # one JSONL line per chat turn (git-ignored)

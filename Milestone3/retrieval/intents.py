@@ -1,32 +1,31 @@
-"""The intents of the assistant (decision D7) and the metrics inside each one (decision D8).
+"""The intents of the assistant (decision D7) and the Cypher queries inside each one (decision D8, changed 3 Dec).
 
-An intent is a family of questions, for example "how a driver did". Inside an intent, a metric picks the exact
-question (wins, podiums, points ...) and therefore the Cypher template that answers it (Phase 1, step 1.2).
+An intent is a family of questions, for example "how a driver did". Inside an intent, a language model reads the
+question and picks which of the intent's queries answers it (retrieval/query_selector.py). The model only picks a
+query id from the list; it never writes Cypher. The queries themselves are in retrieval/templates.py.
 
-For every metric this file says:
-  keywords  regular expressions that select the metric; they are checked in the order written and the first
-            match wins, so the more specific metrics come first. No match -> the intent's default metric.
-  required  entity slots the template must get; if one is missing, the assistant asks the user
-  optional  entity slots the template may get; if missing, the template uses its default (e.g. the whole career)
-  shows     "value" for a calculated answer, "subgraph" for looked-up records (decision D10),
-            "prediction" for the podium-prediction view
+For every query this file says:
+  description  one line, shown to the language model so it can pick the right query
+  required     entity slots the query must get; if one is missing, the assistant asks the user
+  optional     entity slots the query may get; if missing, the query uses its default (e.g. the whole career)
+  shows        "value" for a calculated answer, "subgraph" for looked-up records (decision D10),
+               "prediction" for the podium-prediction view
+
+Each intent also has:
+  description  what the intent covers; shown to the language model in the LLM intent classifier (decision D11)
+  scope        what the data covers and excludes; added to the answer prompt so the answer states it (Phase 3)
+  examples     4 different questions (the 4 evaluation questions of the intent), each with the query that answers it
 
 Entity slots: driver, driver2, constructor, circuit, race, season, year_from, year_to, nationality.
-Queries receive IDs and years, never names (decision D34). The counting rules (decision D9) live in the templates;
-each intent's scope line tells the user what the data covers.
-
-The keyword step is the same whichever intent classifier is deployed (rule-based or neural): the classifier picks
-the intent, the keywords pick the metric inside it.
+Queries receive IDs and years, never names (decision D34).
 
 Check the examples:   .venv\\Scripts\\python retrieval\\intents.py
 """
-import re
-
 YEARS = ["season", "year_from", "year_to"]   # one season, or a range ("2014-2021", "before 2020", "since 2015")
 
 
-def metric(keywords, required=(), optional=(), shows="value"):
-    return {"keywords": list(keywords), "required": list(required), "optional": list(optional), "shows": shows}
+def query(description, required=(), optional=(), shows="value"):
+    return {"description": description, "required": list(required), "optional": list(optional), "shows": shows}
 
 
 INTENTS = {
@@ -35,18 +34,23 @@ INTENTS = {
                        "in a season, a range of years or at a circuit.",
         "scope": "Grand Prix results only (sprint races are not in the graph); points as awarded at the time.",
         "brief": {"row": "Driver performance", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "results_list": metric([r"\blist\b", r"\bshow\b", r"\bresults at\b", r"\bevery race\b"],
-                                   ["driver"], ["circuit"] + YEARS, "subgraph"),
-            "avg_finish": metric([r"\baverage\b", r"\busually finish", r"\btypically finish"],
-                                 ["driver"], ["circuit"] + YEARS),
-            "podiums": metric([r"\bpodiums?\b", r"\btop (3|three)\b"], ["driver"], ["circuit"] + YEARS),
-            "wins": metric([r"\bwins?\b", r"\bwon\b", r"\bvictor(y|ies)\b"], ["driver"], ["circuit"] + YEARS),
-            "points": metric([r"\bpoints?\b", r"\bscored?\b"], ["driver"], ["circuit"] + YEARS),
-            "starts": metric([r"\bstarts?\b", r"\bhow many races\b", r"\braces did\b"], ["driver"], ["circuit"] + YEARS),
-            "summary": metric([], ["driver"], ["circuit"] + YEARS),
+        "queries": {
+            "results_list": query("List a driver's race-by-race results (season, race, team, grid, finish, points), "
+                                  "optionally at one circuit or in a season or range of years.",
+                                  ["driver"], ["circuit"] + YEARS, "subgraph"),
+            "avg_finish": query("A driver's average finishing position, optionally at one circuit or in a season or "
+                                "range of years.", ["driver"], ["circuit"] + YEARS),
+            "podiums": query("How many podium finishes (1st to 3rd) a driver had, optionally at one circuit or in a "
+                             "season or range of years.", ["driver"], ["circuit"] + YEARS),
+            "wins": query("How many races a driver won, optionally at one circuit or in a season or range of years.",
+                          ["driver"], ["circuit"] + YEARS),
+            "points": query("How many points a driver scored, optionally at one circuit or in a season or range of "
+                            "years.", ["driver"], ["circuit"] + YEARS),
+            "starts": query("How many races a driver started, optionally at one circuit or in a season or range of "
+                            "years.", ["driver"], ["circuit"] + YEARS),
+            "summary": query("An overview of how a driver did (starts, wins, podiums, points, average finish) when "
+                             "the question asks about a driver's results in general.", ["driver"], ["circuit"] + YEARS),
         },
-        "default_metric": "summary",
         "examples": [
             ("How many podiums did Leclerc get in 2022?", "podiums"),
             ("How many wins did Hamilton have at Silverstone before 2020?", "wins"),
@@ -59,15 +63,19 @@ INTENTS = {
         "scope": "Grand Prix results only; each car counts (two cars on the podium = two podiums); "
                  "reliability = share of entries classified as finished.",
         "brief": {"row": "Constructor performance", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "reliability": metric([r"\breliab", r"\bfinish rate\b", r"\bretire", r"\bdnfs?\b", r"\bmechanical\b"],
-                                  ["constructor"], ["circuit"] + YEARS),
-            "podiums": metric([r"\bpodiums?\b", r"\btop (3|three)\b"], ["constructor"], ["circuit"] + YEARS),
-            "wins": metric([r"\bwins?\b", r"\bwon\b", r"\bvictor(y|ies)\b"], ["constructor"], ["circuit"] + YEARS),
-            "points": metric([r"\bpoints?\b", r"\bscored?\b"], ["constructor"], ["circuit"] + YEARS),
-            "summary": metric([], ["constructor"], ["circuit"] + YEARS),
+        "queries": {
+            "reliability": query("How reliable a team was: the share of its car starts that were classified as "
+                                 "finished, optionally at one circuit or in a season or range of years.",
+                                 ["constructor"], ["circuit"] + YEARS),
+            "podiums": query("How many podium finishes (1st to 3rd) a team's cars had, optionally at one circuit or "
+                             "in a season or range of years.", ["constructor"], ["circuit"] + YEARS),
+            "wins": query("How many races a team won, optionally at one circuit or in a season or range of years.",
+                          ["constructor"], ["circuit"] + YEARS),
+            "points": query("How many points a team scored, optionally at one circuit or in a season or range of "
+                            "years.", ["constructor"], ["circuit"] + YEARS),
+            "summary": query("An overview of how a team did (races, wins, podiums, points) when the question asks "
+                             "about a team's results in general.", ["constructor"], ["circuit"] + YEARS),
         },
-        "default_metric": "summary",
         "examples": [
             ("How reliable was Williams between 2014 and 2021?", "reliability"),
             ("How many points did Ferrari score in 2019?", "points"),
@@ -80,15 +88,17 @@ INTENTS = {
                        "who finished ahead, who scored more, who out-qualified whom.",
         "scope": "Only races both drivers took part in; qualifying comparisons from 1994.",
         "brief": {"row": "Head-to-head", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "races_list": metric([r"\bwhich races\b", r"\bin which race", r"\blist\b", r"\bshow\b"],
-                                 ["driver", "driver2"], ["constructor"] + YEARS, "subgraph"),
-            "qualifying": metric([r"qualif"], ["driver", "driver2"], ["constructor"] + YEARS),
-            "points": metric([r"\bpoints?\b", r"\bscored?\b"], ["driver", "driver2"], ["constructor"] + YEARS),
-            "ahead": metric([r"\bahead\b", r"\bbeat\b", r"\bin front\b", r"\bbetter\b"],
+        "queries": {
+            "races_list": query("List the races in which the first driver finished ahead of the second driver, "
+                                "among the races both drove.", ["driver", "driver2"], ["constructor"] + YEARS,
+                                "subgraph"),
+            "qualifying": query("How often each of two drivers out-qualified the other, in qualifying sessions both "
+                                "took part in.", ["driver", "driver2"], ["constructor"] + YEARS),
+            "points": query("How many points each of two drivers scored in the races they both drove.",
                             ["driver", "driver2"], ["constructor"] + YEARS),
+            "ahead": query("How often each of two drivers finished ahead of the other in the races they both drove.",
+                           ["driver", "driver2"], ["constructor"] + YEARS),
         },
-        "default_metric": "ahead",
         "examples": [
             ("Who finished ahead more often, Norris or Ricciardo at McLaren?", "ahead"),
             ("Did Hamilton or Rosberg score more points as teammates in 2016?", "points"),
@@ -101,16 +111,15 @@ INTENTS = {
                        "where a circuit is.",
         "scope": "Grand Prix races 1950-2024 as stored in the graph (sprint races are not included).",
         "brief": {"row": "Race and circuit facts", "new_vs_ms2": True, "multi_hop": True, "multi_entity": False},
-        "metrics": {
-            "circuit_location": metric([r"\bwhere is\b", r"\blocated\b", r"\bwhich (country|city)\b", r"\blocation\b"],
-                                       ["circuit"]),
-            "circuit_race_count": metric([r"\bhow many (races|grands? prix)\b"], ["circuit"], YEARS),
-            "races_at_circuit": metric([r"\bwhich races\b", r"\braces (were )?held\b", r"\bhosted\b", r"\blist\b"],
-                                       ["circuit"], YEARS, "subgraph"),
-            "podium": metric([r"\bpodiums?\b", r"\btop (3|three)\b"], ["race"], [], "subgraph"),
-            "winner": metric([r"\bwon\b", r"\bwinner\b", r"\bwins?\b"], ["race"], [], "subgraph"),
+        "queries": {
+            "circuit_location": query("Where a circuit is (city and country).", ["circuit"]),
+            "circuit_race_count": query("How many races a circuit has hosted, optionally in a range of years.",
+                                        ["circuit"], YEARS),
+            "races_at_circuit": query("List the races held at a circuit with their winners, optionally in a range of "
+                                      "years.", ["circuit"], YEARS, "subgraph"),
+            "podium": query("The drivers who finished 1st to 3rd in one race.", ["race"], [], "subgraph"),
+            "winner": query("Who won one race.", ["race"], [], "subgraph"),
         },
-        "default_metric": "winner",
         "examples": [
             ("Who won the 2019 German Grand Prix?", "winner"),
             ("Who was on the podium at the 2021 Abu Dhabi Grand Prix?", "podium"),
@@ -124,15 +133,17 @@ INTENTS = {
         "scope": "Pole = fastest in qualifying (qualifying data 1994-2024, Q3 from 2006); places gained use the "
                  "actual starting grid.",
         "brief": {"row": "Qualifying and grid", "new_vs_ms2": True, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "most_gained": metric([r"\bgained\b", r"\bplaces\b", r"\bpositions gained\b", r"\bmade up\b"], ["race"]),
-            "q3": metric([r"\bq3\b"], ["driver"], YEARS),
-            "poles_count": metric([r"\bhow many poles?\b", r"\bnumber of poles?\b", r"\bhow many pole positions\b"],
-                                  ["driver"], ["circuit"] + YEARS),
-            "pole_sitter": metric([r"\bpole\b"], ["race"], [], "subgraph"),
-            "qualifying_order": metric([r"\bqualifying (result|order)", r"\bwho qualified\b"], ["race"], [], "subgraph"),
+        "queries": {
+            "most_gained": query("Which driver gained the most places from the starting grid to the finish in one "
+                                 "race.", ["race"]),
+            "q3": query("How many times a driver reached Q3, optionally in a season or range of years.",
+                        ["driver"], YEARS),
+            "poles_count": query("How many pole positions a driver took, optionally at one circuit or in a season or "
+                                 "range of years.", ["driver"], ["circuit"] + YEARS),
+            "pole_sitter": query("Who took pole position in one race's qualifying.", ["race"], [], "subgraph"),
+            "qualifying_order": query("The qualifying order of one race (top 10 with Q1, Q2 and Q3 times).",
+                                      ["race"], [], "subgraph"),
         },
-        "default_metric": "qualifying_order",
         "examples": [
             ("Which driver gained the most places from the grid at Monza in 2021?", "most_gained"),
             ("Who took pole position at the 2023 Singapore Grand Prix?", "pole_sitter"),
@@ -146,14 +157,14 @@ INTENTS = {
         "scope": "Pit stops are recorded only for 2011-2024; a stop's duration is the time spent in the pit lane, "
                  "not the stationary time.",
         "brief": {"row": "Pit stops and strategy", "new_vs_ms2": True, "multi_hop": False, "multi_entity": True},
-        "metrics": {
-            "fastest_stop": metric([r"\bfastest\b", r"\bquickest\b", r"\bshortest\b"], ["race"]),
-            "avg_stops": metric([r"\baverage\b", r"\bper driver\b"], ["race"]),
-            "stops_list": metric([r"\bshow\b", r"\blist\b", r"\bwhen did\b", r"\bon which laps?\b"],
-                                 ["driver", "race"], [], "subgraph"),
-            "stop_count": metric([r"\bhow many\b", r"\bnumber of\b"], ["driver"], ["race"] + YEARS),
+        "queries": {
+            "fastest_stop": query("The fastest pit stop (shortest pit-lane time) in one race.", ["race"]),
+            "avg_stops": query("The average number of pit stops per driver in one race.", ["race"]),
+            "stops_list": query("List one driver's pit stops (lap and pit-lane time) in one race.",
+                                ["driver", "race"], [], "subgraph"),
+            "stop_count": query("How many pit stops a driver made, in one race, a season or a range of years.",
+                                ["driver"], ["race"] + YEARS),
         },
-        "default_metric": "avg_stops",
         "examples": [
             ("What was the fastest pit stop at the 2023 Qatar Grand Prix?", "fastest_stop"),
             ("On average, how many pit stops did drivers make at the 2022 Monaco Grand Prix?", "avg_stops"),
@@ -167,17 +178,14 @@ INTENTS = {
         "scope": "Points = Grand Prix points as recorded: before 1991 only a driver's best results counted and sprint "
                  "points (2021-2024) are not in the graph, so totals can differ from the official standings.",
         "brief": {"row": "Season and history", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "team_changes": metric([r"\bchang(ed|es|ing) teams?\b", r"\bswitch(ed|es)? teams?\b", r"\bteam changes\b",
-                                    r"\bmoved teams?\b"], ["year_from", "year_to"], [], "subgraph"),
-            "points_leader": metric([r"\bmost points\b", r"\bpoints leader\b", r"\bled the championship\b",
-                                     r"\bchampion"], ["season"]),
-            "race_count": metric([r"\bhow many races\b", r"\bnumber of races\b", r"\braces were (there|held)\b"],
-                                 ["season"]),
-            "drivers_list": metric([r"\bdrivers\b", r"\bwho raced\b", r"\bwho drove\b"],
-                                   ["season"], ["nationality", "constructor"], "subgraph"),
+        "queries": {
+            "team_changes": query("Which drivers changed teams between two seasons.", ["year_from", "year_to"], [],
+                                  "subgraph"),
+            "points_leader": query("Who scored the most points in a season (drivers ranked by points).", ["season"]),
+            "race_count": query("How many races a season had.", ["season"]),
+            "drivers_list": query("List the drivers who raced in a season, optionally of one nationality or for one "
+                                  "team.", ["season"], ["nationality", "constructor"], "subgraph"),
         },
-        "default_metric": "drivers_list",
         "examples": [
             ("Which drivers changed teams between 2020 and 2021?", "team_changes"),
             ("Who scored the most points in 2008?", "points_leader"),
@@ -191,16 +199,19 @@ INTENTS = {
         "scope": "Fastest laps are recorded from 2004; lap records compare only the races in the graph, and a "
                  "circuit's layout may have changed over the years.",
         "brief": {"row": "Extra intent (ours)", "new_vs_ms2": True, "multi_hop": True, "multi_entity": True},
-        "metrics": {
-            "circuit_record": metric([r"\bever\b", r"\brecord\b", r"\ball[- ]time\b"], ["circuit"], YEARS),
-            "fl_list": metric([r"\blist\b", r"\bshow\b", r"\bwhich races\b", r"\bwhere did\b"],
-                              ["driver"], YEARS, "subgraph"),
-            "count": metric([r"\bhow many\b", r"\bnumber of\b"], ["driver"], ["circuit"] + YEARS),
-            "top_team": metric([r"\bwhich (team|constructor)\b"], [], YEARS),
-            "top_driver": metric([r"\bwhich driver\b", r"\bwho set the most\b", r"\bmost fastest laps\b"], [], YEARS),
-            "race_fastest": metric([r"\bwho set\b", r"\bfastest lap (at|in)\b"], ["race"]),
+        "queries": {
+            "circuit_record": query("The fastest race lap ever recorded at a circuit, optionally in a range of years.",
+                                    ["circuit"], YEARS),
+            "fl_list": query("List the races in which a driver set the fastest lap, optionally in a season or range "
+                             "of years.", ["driver"], YEARS, "subgraph"),
+            "count": query("How many fastest laps a driver set, optionally at one circuit or in a season or range of "
+                           "years.", ["driver"], ["circuit"] + YEARS),
+            "top_team": query("Which team set the most fastest laps, optionally in a season or range of years.", [],
+                              YEARS),
+            "top_driver": query("Which driver set the most fastest laps, optionally in a season or range of years.",
+                                [], YEARS),
+            "race_fastest": query("Who set the fastest lap in one race.", ["race"]),
         },
-        "default_metric": "race_fastest",
         "examples": [
             ("Who set the fastest lap at the 2021 Abu Dhabi Grand Prix?", "race_fastest"),
             ("How many fastest laps did Hamilton set in 2020?", "count"),
@@ -213,16 +224,15 @@ INTENTS = {
                        "nationality, number of seasons. Career totals (starts, wins, podiums) belong to driver_performance.",
         "scope": "Birth dates and nationalities as stored in the graph; ages are at the date of the race.",
         "brief": {"row": "Extra intent (safety margin)", "new_vs_ms2": True, "multi_hop": True, "multi_entity": False},
-        "metrics": {
-            "age_first_win": metric([r"\bhow old\b", r"\bage\b", r"\byoungest\b"], ["driver"]),
-            "debut": metric([r"\bdebut", r"\bfirst (f1 |formula 1 )?race\b"], ["driver"], [], "subgraph"),
-            "born": metric([r"\bborn\b", r"\bbirthday\b", r"\bdate of birth\b"], ["driver"]),
-            "nationality": metric([r"\bnationality\b", r"\bwhat country\b", r"\bwhich country\b", r"\bwhere is \w+ from\b"],
-                                  ["driver"]),
-            "seasons": metric([r"\bhow many seasons\b", r"\bseasons\b"], ["driver"]),
-            "summary": metric([], ["driver"]),
+        "queries": {
+            "age_first_win": query("How old a driver was when they won their first race.", ["driver"]),
+            "debut": query("When and where a driver made their first race start.", ["driver"], [], "subgraph"),
+            "born": query("A driver's date of birth.", ["driver"]),
+            "nationality": query("A driver's nationality.", ["driver"]),
+            "seasons": query("How many seasons a driver raced in, with the first and last season.", ["driver"]),
+            "summary": query("An overview of a driver's profile: birth date, nationality, debut, last race, number "
+                             "of seasons and starts.", ["driver"]),
         },
-        "default_metric": "summary",
         "examples": [
             ("When and where did Verstappen make his F1 debut?", "debut"),
             ("How old was Vettel when he won his first race?", "age_first_win"),
@@ -235,8 +245,7 @@ INTENTS = {
                        "or questions that are not about Formula 1.",
         "scope": "The assistant does not have the knowledge to answer this question.",
         "brief": {"row": "Required: out of scope", "new_vs_ms2": True, "multi_hop": False, "multi_entity": False},
-        "metrics": {},
-        "default_metric": None,
+        "queries": {},
         "examples": [
             ("Who won the sprint race at the 2023 Brazilian Grand Prix?", None),
             ("Which tyre compounds did Verstappen use at Monaco in 2023?", None),
@@ -250,11 +259,10 @@ INTENTS = {
         "scope": "The saved Milestone 1 model (2003-2024 pre-race features, threshold 0.287); "
                  "only races before the predicted one are used.",
         "brief": {"row": "Required: podium prediction", "new_vs_ms2": True, "multi_hop": False, "multi_entity": True},
-        "metrics": {
-            "predict": metric([r"\bpredict", r"\bchances?\b", r"\bprobability\b", r"\bwill\b", r"\bwould\b"],
-                              ["driver", "race"], ["grid_pos", "q1_gap_pct"], "prediction"),
+        "queries": {
+            "predict": query("Predict whether a driver finishes on the podium in one race.", ["driver", "race"],
+                             ["grid_pos", "q1_gap_pct"], "prediction"),
         },
-        "default_metric": "predict",
         "examples": [
             ("Predict Norris at the 2024 Miami Grand Prix.", "predict"),
             ("Will Leclerc finish on the podium at Monza in 2024 if he starts from 4th?", "predict"),
@@ -265,43 +273,33 @@ INTENTS = {
 }
 
 
-def pick_metric(intent, question):
-    """Return the metric of `intent` whose keywords appear first in `question`, else the intent's default."""
-    text = question.lower()
-    for name, spec in INTENTS[intent]["metrics"].items():
-        if any(re.search(pattern, text) for pattern in spec["keywords"]):
-            return name
-    return INTENTS[intent]["default_metric"]
-
-
 def check():
-    """Every intent has 4+ different example questions, and the keywords pick the declared metric for each."""
+    """Every intent has 4+ examples; each example names a query of its intent; and the 4 examples of an intent use 4
+    different queries (the evaluation questions must not be about the same thing)."""
     problems = []
     for intent, spec in INTENTS.items():
         if len(spec["examples"]) < 4:
             problems.append(f"{intent}: only {len(spec['examples'])} examples")
-        if spec["default_metric"] is not None and spec["default_metric"] not in spec["metrics"]:
-            problems.append(f"{intent}: default metric {spec['default_metric']} is not defined")
         for question, expected in spec["examples"]:
-            if expected is not None and expected not in spec["metrics"]:
-                problems.append(f"{intent}: example metric {expected} is not defined")
-            elif expected is not None and pick_metric(intent, question) != expected:
-                problems.append(f"{intent}: '{question}' -> {pick_metric(intent, question)}, expected {expected}")
+            if expected is not None and expected not in spec["queries"]:
+                problems.append(f"{intent}: '{question}' names {expected}, which is not one of its queries")
+        used = [expected for _, expected in spec["examples"] if expected is not None]
+        if len(spec["queries"]) > 1 and len(set(used)) < len(used):
+            problems.append(f"{intent}: two examples use the same query ({used})")
     return problems
 
 
 if __name__ == "__main__":
     for intent, spec in INTENTS.items():
-        print(f"\n{intent}  [{spec['brief']['row']}]  metrics: {', '.join(spec['metrics']) or '-'}")
+        print(f"\n{intent}  [{spec['brief']['row']}]  queries: {', '.join(spec['queries']) or '-'}")
         for question, expected in spec["examples"]:
-            got = pick_metric(intent, question) if expected is not None else None
-            needs = spec["metrics"][got]["required"] if got else []
-            print(f"   {question:<100} -> {got or '-':<18} needs {needs}")
+            needs = spec["queries"][expected]["required"] if expected else []
+            print(f"   {question:<100} -> {expected or '-':<18} needs {needs}")
 
     flags = [spec["brief"] for spec in INTENTS.values()]
     print(f"\n{len(INTENTS)} intents | multi-hop: {sum(f['multi_hop'] for f in flags)} (need 3) | "
           f"multi-entity: {sum(f['multi_entity'] for f in flags)} (need 2) | "
           f"new vs MS2: {sum(f['new_vs_ms2'] for f in flags)} (need 6) | "
-          f"metrics: {sum(len(s['metrics']) for s in INTENTS.values())}")
+          f"queries: {sum(len(s['queries']) for s in INTENTS.values())}")
     problems = check()
-    print("\n".join(problems) if problems else "All examples pick their declared metric.")
+    print("\n".join(problems) if problems else "All examples name a query of their intent, 4 different queries per intent.")

@@ -13,13 +13,15 @@ Milestone3/
 ├── retrieval/
 │   ├── intents.py            # the 11 intents: their queries (with a one-line description each), slots, scope, examples
 │   ├── templates.py          # one parameterised Cypher template per query (+ subgraph queries for list answers)
-│   └── query_selector.py     # the LLM picks which query of the intent answers the question (or NONE -> rephrase)
+│   ├── query_selector.py     # the LLM picks which query of the intent answers the question (or NONE -> rephrase)
+│   └── answers.py            # fixed messages (no data, out of scope, API error, rephrase) + direct reading of the rows
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
 │   ├── check_setup.py        # checks secrets, graph, Groq models, saved model, feature table
 │   ├── check_templates.py    # runs every example question and compares the answer with the raw CSVs (pandas)
-│   └── check_query_selector.py  # accuracy of the LLM query selector per model
+│   ├── check_query_selector.py  # accuracy of the LLM query selector per model
+│   └── check_answers.py      # empty results -> 'no data'; the direct reading contains every returned value
 ├── models/podium_model.joblib  # saved MS1 pipeline, features, threshold, SHAP/LIME backgrounds
 ├── data/feature_table.csv      # leakage-safe pre-race features of every driver-race 2003-2024
 ├── logs/                       # one JSONL line per chat turn (git-ignored)

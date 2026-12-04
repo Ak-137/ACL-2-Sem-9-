@@ -20,6 +20,7 @@ Milestone3/
 │   ├── intent_llm.py         # method 2: LLM intent classifier (labels + descriptions + the 44 examples; follow_up / unsure)
 │   ├── dialogue.py           # one chat turn: clarifications, follow-ups, entity cache, intent -> query -> entities
 │   ├── answer_llm.py         # grounded prompt (persona + context + task) and the 3 answer models; failure -> rows read directly
+│   ├── few_shot.py           # 3 worked examples for the few-shot prompt (real rows, not our 44 questions)
 │   └── turn_log.py           # one JSON line per chat turn in logs/turns.jsonl
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
@@ -32,7 +33,8 @@ Milestone3/
 │   ├── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
 │   ├── check_intent_llm.py   # LLM classifier on the same validation questions
 │   ├── check_dialogue.py     # scripted conversations (follow-ups, pronouns, clarifications) for both methods
-│   └── check_answer_llm.py   # the 3 answer models on our 36 data questions; numbers not in the rows; forced failure
+│   ├── check_answer_llm.py   # the 3 answer models on our 36 data questions (zero- or few-shot); forced failure
+│   └── metrics.py            # correctness, faithfulness, out-of-scope refusal, latency, tokens per model
 ├── evaluation/
 │   ├── LABELLED_SET_GUIDE.md # how the labelled intent set is written (66 questions, independent of the examples)
 │   └── labelled_intents.csv  # the labelled intent set (6 per intent)

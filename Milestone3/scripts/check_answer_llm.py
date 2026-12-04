@@ -1,12 +1,13 @@
-"""Steps 3.1-3.2 check: the grounded prompt with the 3 answer models (D18) on our 36 data questions (zero-shot).
+"""Steps 3.1-3.3 check: the grounded prompt with the 3 answer models (D18) on our 36 data questions, zero-shot or
+few-shot (--few-shot: the 3 worked examples of retrieval/few_shot.py, D20) on the same rows.
 
 For every question: run the query, ask each model, and flag numbers in the answer that are not in the rows, the
 question, the entity names or the scope line (a share may be written as a percentage). Flags are for a human to read:
 they are not the final faithfulness metric (step 3.5, D22). Also forces one failure (an unknown model id) to show the
 fallback: "API connection error" + the rows read directly.
 
-Run from the Milestone3 folder:   .venv\\Scripts\\python scripts\\check_answer_llm.py [model ...]
-Writes .export_run/answers_zero_shot.json (every prompt and answer) and .export_run/answers_zero_shot.md (to read).
+Run from the Milestone3 folder:   .venv\\Scripts\\python scripts\\check_answer_llm.py [--few-shot] [model ...]
+Writes .export_run/answers_<zero|few>_shot.json (every prompt and answer) and .md (to read).
 """
 import json
 import re
@@ -25,6 +26,7 @@ from check_templates import EXAMPLE_ENTITIES, resolve                    # noqa:
 from retrieval.answer_llm import ANSWER_MODELS, answer, make_answer_llm  # noqa: E402
 from retrieval.answers import API_ERROR                                  # noqa: E402
 from retrieval.entities import describe, load_lexicons                   # noqa: E402
+from retrieval.few_shot import few_shot_examples                         # noqa: E402
 from retrieval.intents import INTENTS, scope_line                        # noqa: E402
 from retrieval.templates import run_template                             # noqa: E402
 
@@ -54,7 +56,10 @@ def entity_names(lex, ids):
 
 def main():
     load_dotenv(M3 / ".env")
-    models = sys.argv[1:] or list(ANSWER_MODELS)
+    few = "--few-shot" in sys.argv
+    mode = "few_shot" if few else "zero_shot"
+    examples = few_shot_examples() if few else []
+    models = [a for a in sys.argv[1:] if not a.startswith("--")] or list(ANSWER_MODELS)
     config = {}
     for line in (M3 / "config.txt").read_text(encoding="utf-8-sig").splitlines():
         if "=" in line:
@@ -73,13 +78,14 @@ def main():
                                   "names": entity_names(lex, ids), "rows": rows})
     driver.close()
 
-    results, md = [], ["# Zero-shot answers (step 3.1-3.2 check)\n"]
+    results, md = [], [f"# {mode.replace('_', '-')} answers (steps 3.1-3.3 check)\n"]
     for model in models:
         llm = make_answer_llm(model, retries=8)
         stats = {"answered": 0, "api_error": 0, "flagged": 0, "seconds": [], "in": [], "out": []}
         print(f"=== {model}")
         for case in cases:
-            out = answer(llm, model, case["question"], case["intent"], case["query"], case["names"], case["rows"])
+            out = answer(llm, model, case["question"], case["intent"], case["query"], case["names"], case["rows"],
+                         examples)
             extra = sorted(numbers(out["answer"]) - allowed_numbers(case["question"], case["names"], case["rows"],
                                                                     scope_line(case["intent"], case["query"])))
             stats["answered"] += out["ok"]
@@ -89,7 +95,7 @@ def main():
                 stats["seconds"].append(out["seconds"])
                 stats["in"].append(out["tokens_in"])
                 stats["out"].append(out["tokens_out"])
-            results.append({**case, **out, "numbers_not_in_rows": extra})
+            results.append({**case, **out, "mode": mode, "numbers_not_in_rows": extra})
             if extra or not out["ok"]:
                 print(f"  [{'FLAG' if out['ok'] else 'ERROR'}] {case['question']} -> numbers not in the rows: {extra}"
                       f"{'' if out['ok'] else ' ' + str(out['error'])[:120]}")
@@ -110,9 +116,9 @@ def main():
                  case["query"], case["names"], case["rows"])
     print(f"  {'OK' if out['answer'].startswith(API_ERROR) and not out['ok'] else 'FAIL'}: {out['answer'][:160]!r}")
 
-    (M3 / ".export_run" / "answers_zero_shot.json").write_text(json.dumps(results, indent=1, ensure_ascii=False),
-                                                                 encoding="utf-8")
-    (M3 / ".export_run" / "answers_zero_shot.md").write_text("\n".join(md), encoding="utf-8")
+    (M3 / ".export_run" / f"answers_{mode}.json").write_text(json.dumps(results, indent=1, ensure_ascii=False),
+                                                              encoding="utf-8")
+    (M3 / ".export_run" / f"answers_{mode}.md").write_text("\n".join(md), encoding="utf-8")
 
 
 if __name__ == "__main__":

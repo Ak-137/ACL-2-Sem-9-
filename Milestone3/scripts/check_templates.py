@@ -22,8 +22,8 @@ sys.path.insert(0, str(M3))
 from neo4j import GraphDatabase                                          # noqa: E402
 
 from retrieval.intents import INTENTS                                    # noqa: E402
-from retrieval.templates import (NON_START, SLOTS, TEMPLATES, missing_slots, run_subgraph,   # noqa: E402
-                                 run_template)
+from retrieval.templates import (MAX_STOP_MS, MECHANICAL, NON_START, SLOTS, TEMPLATES,       # noqa: E402
+                                 missing_slots, run_subgraph, run_template)
 
 # Entities of each example, written by hand as the extractor would find them (refs and years, resolved to IDs below)
 EXAMPLE_ENTITIES = {
@@ -46,12 +46,12 @@ EXAMPLE_ENTITIES = {
     "Which driver gained the most places from the grid at Monza in 2021?": {"race": (2021, "Italian Grand Prix")},
     "Who took pole position at the 2023 Singapore Grand Prix?": {"race": (2023, "Singapore Grand Prix")},
     "How many pole positions did Verstappen take in 2023?": {"driver": "max_verstappen", "season": 2023},
-    "How many times did Albon reach Q3 in 2023?": {"driver": "albon", "season": 2023},
+    "What was the qualifying order at the 2021 Monaco Grand Prix?": {"race": (2021, "Monaco Grand Prix")},
     "What was the fastest pit stop at the 2023 Qatar Grand Prix?": {"race": (2023, "Qatar Grand Prix")},
     "On average, how many pit stops did drivers make at the 2022 Monaco Grand Prix?": {"race": (2022, "Monaco Grand Prix")},
     "Show Hamilton's pit stops at the 2021 British Grand Prix.": {"driver": "hamilton", "race": (2021, "British Grand Prix")},
     "How many pit stops did Pérez make in 2022?": {"driver": "perez", "season": 2022},
-    "Which drivers changed teams between 2020 and 2021?": {"year_from": 2020, "year_to": 2021},
+    "Which drivers changed teams between 2022 and 2023?": {"year_from": 2022, "year_to": 2023},
     "Who scored the most points in 2008?": {"season": 2008},
     "List the drivers who raced in 2024.": {"season": 2024},
     "How many races were there in the 2021 season?": {"season": 2021},
@@ -62,7 +62,7 @@ EXAMPLE_ENTITIES = {
     "When and where did Verstappen make his F1 debut?": {"driver": "max_verstappen"},
     "How old was Vettel when he won his first race?": {"driver": "vettel"},
     "When was Lando Norris born?": {"driver": "norris"},
-    "What nationality is Oscar Piastri?": {"driver": "piastri"},
+    "How many seasons did Räikkönen race in Formula 1?": {"driver": "raikkonen"},
 }
 
 
@@ -139,7 +139,8 @@ def team_changes(c, e):
 
 def csv_answer(question, c, e):
     """Returns {column: expected value}; '_rows' = number of rows the template should return."""
-    s, q, p, res = c["starts"], c["quali"], c["pits"], c["results"]
+    s, q, res = c["starts"], c["quali"], c["results"]
+    p = c["pits"][c["pits"].milliseconds < MAX_STOP_MS]      # D36: stops of 5 minutes or more are not counted
     drv = s[s.driverId == e.get("driver")]
     team = s[s.constructorId == e.get("constructor")]
     race = res[res.raceId == e.get("race")]
@@ -157,8 +158,10 @@ def csv_answer(question, c, e):
     if question.startswith("How reliable was Williams"):
         d = years(team, e)
         finished = d.status.eq("Finished") | d.status.str.startswith("+")
+        mechanical = d.status.isin(MECHANICAL)                 # D40: both numbers
         return {"car_starts": len(d), "classified_finishes": int(finished.sum()),
-                "reliability": round(finished.sum() / len(d), 4)}
+                "finish_rate": round(finished.sum() / len(d), 4), "mechanical_failures": int(mechanical.sum()),
+                "mechanical_failure_rate": round(mechanical.sum() / len(d), 4)}
     if question.startswith("How many points did Ferrari"):
         return {"points": years(team, e).points.sum()}
     if question.startswith("How many wins did McLaren"):
@@ -194,8 +197,8 @@ def csv_answer(question, c, e):
         return {"driver": q[(q.raceId == e["race"]) & (q.position == 1)].full.iloc[0]}
     if question.startswith("How many pole positions"):
         return {"poles": int((years(q[q.driverId == e["driver"]], e).position == 1).sum())}
-    if question.startswith("How many times did Albon"):
-        return {"q3_appearances": int(years(q[q.driverId == e["driver"]], e).q3.notna().sum())}
+    if question.startswith("What was the qualifying order"):
+        return {"driver": list(q[q.raceId == e["race"]].sort_values("position").head(10).full)}
     if question.startswith("What was the fastest pit stop"):
         d = p[p.raceId == e["race"]]
         return {"driver": d.loc[d.milliseconds.idxmin(), "full"]}
@@ -238,8 +241,8 @@ def csv_answer(question, c, e):
         return {"age_years": day.year - dob.year - ((day.month, day.day) < (dob.month, dob.day))}
     if question.startswith("When was Lando Norris born"):
         return {"born": c["drivers"].set_index("driverId").loc[e["driver"], "dob"]}
-    if question.startswith("What nationality is"):
-        return {"nationality": c["drivers"].set_index("driverId").loc[e["driver"], "nationality"]}
+    if question.startswith("How many seasons did"):
+        return {"seasons": int(drv.year.nunique())}
     return {}
 
 
@@ -264,7 +267,7 @@ SMOKE_ENTITIES = {
     "fastest_laps": {"race": (2021, "Abu Dhabi Grand Prix"), "driver": "hamilton", "circuit": "monza", "season": 2020},
     "driver_profile": {"driver": "alonso"},
 }
-ALLOWED_PARAMS = set(SLOTS) | {"non_start"}
+ALLOWED_PARAMS = set(SLOTS) | {"non_start", "max_stop_ms", "mechanical"}
 
 
 def rule_problems(name, cypher):
@@ -345,7 +348,7 @@ def main():
                     and (graph is None or bool(graph["edges"]))
                 passed += ok
                 print(f"\n[{'OK ' if ok else 'FAIL'}] {intent}.{query_id}   \"{question}\"")
-                print(f"       params: { {k: v for k, v in params.items() if v is not None and k != 'non_start'} }"
+                print(f"       params: { {k: v for k, v in params.items() if v is not None and k not in ('non_start', 'max_stop_ms', 'mechanical')} }"
                       + (f"   MISSING {missing}" if missing else ""))
                 for row in rows[:3]:
                     print(f"       {row}")

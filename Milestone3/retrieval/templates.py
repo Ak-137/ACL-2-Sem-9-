@@ -11,8 +11,12 @@ which one runs. Every template follows the same rules:
       win = position 1; podium = position 1-3; a start = any entry except Did not qualify / Did not prequalify /
       Withdrew ($non_start); races are counted with DISTINCT (shared cars); average finish = positionOrder over every
       start; pole = qualifying position 1; places gained = grid - position.
-  * "For now" (decisions D36-D43, 1 Dec): no other condition and no recoding. Every row the graph returns is shown
-    as stored (red-flag stops, renamed teams, grid 0 for pit-lane starts, shared cars ...).
+  * Rules for the data quirks that our 44 evaluation questions touch (decision D44, team choice 4 Dec):
+      D36: a pit stop counts only if it lasted under 5 minutes ($max_stop_ms); longer ones are cars waiting in the pit
+           lane during a red flag (the FIA restart procedure alone starts with a 10-minute signal);
+      D40: reliability is returned two ways: classified finishes and mechanical failures ($mechanical, the status
+           groups of Milestone 1).
+    Every other quirk the questions do not touch is shown as the graph stores it ("for now").
   * Queries that show a subgraph (decision D10) also have a "subgraph" query that returns paths (at most 20 records)
     for the drawing, node table, edge table and relationship statements of the chat's retrieval trace.
 
@@ -27,6 +31,15 @@ from retrieval.intents import INTENTS
 
 SLOTS = ["driver", "driver2", "constructor", "circuit", "race", "season", "year_from", "year_to", "nationality"]
 NON_START = ["Did not qualify", "Did not prequalify", "Withdrew"]
+MAX_STOP_MS = 300_000          # D36: stops of 5 minutes or more are red-flag waits (or rare long repairs), not counted
+# D40: statuses that mean a mechanical failure (the status groups of Milestone 1, DE question Q3)
+MECHANICAL = ["Engine", "Power Unit", "Gearbox", "Transmission", "Clutch", "Drivetrain", "Driveshaft", "Differential",
+              "Brakes", "Brake duct", "Suspension", "Hydraulics", "Electrical", "Electronics", "Battery", "ERS", "Turbo",
+              "Power loss", "Exhaust", "Throttle", "Spark plugs", "Oil leak", "Oil pressure", "Water leak",
+              "Water pressure", "Water pump", "Radiator", "Cooling system", "Overheating", "Fuel pressure", "Fuel leak",
+              "Fuel system", "Fuel pump", "Wheel", "Wheel nut", "Puncture", "Tyre", "Tyre puncture", "Front wing",
+              "Rear wing", "Undertray", "Steering", "Vibrations", "Seat", "Mechanical", "Technical", "Fire",
+              "Safety belt"]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Shared MATCH parts (plain text, no user input). Each template below adds its own RETURN.
@@ -108,9 +121,11 @@ LIMIT 20"""),
     # ------------------------------------------------------------------------------------ constructor_performance
     ("constructor_performance", "reliability"): template(TEAM_STARTS + f"""
 WITH co, count(res) AS car_starts,
-     count(CASE WHEN st.status = 'Finished' OR st.status STARTS WITH '+' THEN 1 END) AS classified_finishes, {SPAN}
+     count(CASE WHEN st.status = 'Finished' OR st.status STARTS WITH '+' THEN 1 END) AS classified_finishes,
+     count(CASE WHEN st.status IN $mechanical THEN 1 END) AS mechanical_failures, {SPAN}
 RETURN co.constructor_name AS constructor, car_starts, classified_finishes,
-       round(toFloat(classified_finishes) / car_starts, 4) AS reliability, first_season, last_season"""),
+       round(toFloat(classified_finishes) / car_starts, 4) AS finish_rate, mechanical_failures,
+       round(toFloat(mechanical_failures) / car_starts, 4) AS mechanical_failure_rate, first_season, last_season"""),
     ("constructor_performance", "podiums"): template(TEAM_STARTS + f"""
 RETURN co.constructor_name AS constructor, count(CASE WHEN res.position <= 3 THEN 1 END) AS podium_finishes,
        count(DISTINCT r) AS races, {SPAN}"""),
@@ -266,6 +281,7 @@ LIMIT 10"""),
     # -------------------------------------------------------------------------------------------------- pit_stops
     ("pit_stops", "fastest_stop"): template(f"""
 MATCH (r:Race {{raceId: $race}})<-[:FOR_RACE]-(p:PitStop)
+WHERE p.milliseconds < $max_stop_ms
 WITH r, min(p.milliseconds) AS best
 MATCH (r)<-[:FOR_RACE]-(p:PitStop)-[:BY_DRIVER]->(d:Driver)
 WHERE p.milliseconds = best
@@ -275,22 +291,25 @@ RETURN r.year AS season, r.name AS race, {DRIVER} AS driver, co.constructor_name
 LIMIT 10"""),
     ("pit_stops", "avg_stops"): template("""
 MATCH (r:Race {raceId: $race})<-[:FOR_RACE]-(p:PitStop)-[:BY_DRIVER]->(d:Driver)
+WHERE p.milliseconds < $max_stop_ms
 WITH r, d, count(p) AS stops
 RETURN r.year AS season, r.name AS race, round(avg(stops), 2) AS avg_stops_per_driver,
        count(d) AS drivers_who_stopped, sum(stops) AS total_stops, max(stops) AS most_stops_by_one_driver"""),
     ("pit_stops", "stops_list"): template(f"""
 MATCH (d:Driver {{driverId: $driver}})<-[:BY_DRIVER]-(p:PitStop)-[:FOR_RACE]->(r:Race {{raceId: $race}})
+WHERE p.milliseconds < $max_stop_ms
 RETURN r.year AS season, r.name AS race, {DRIVER} AS driver, p.stop AS stop_number, p.lap AS lap,
        p.time AS time_of_day, p.duration AS pit_lane_time_s
 ORDER BY stop_number
 LIMIT 10""", subgraph="""
 MATCH path = (d:Driver {driverId: $driver})<-[:BY_DRIVER]-(p:PitStop)-[:FOR_RACE]->(r:Race {raceId: $race})
+WHERE p.milliseconds < $max_stop_ms
 WITH path, p ORDER BY p.stop
 RETURN path
 LIMIT 20"""),
     ("pit_stops", "stop_count"): template(f"""
 MATCH (d:Driver {{driverId: $driver}})<-[:BY_DRIVER]-(p:PitStop)-[:FOR_RACE]->(r:Race)-[:IN_SEASON]->(se:Season)
-WHERE ($race IS NULL OR r.raceId = $race) AND {YEARS}
+WHERE p.milliseconds < $max_stop_ms AND ($race IS NULL OR r.raceId = $race) AND {YEARS}
 RETURN {DRIVER} AS driver, count(p) AS pit_stops, count(DISTINCT r) AS races_with_stops,
        round(toFloat(count(p)) / count(DISTINCT r), 2) AS stops_per_race, {SPAN}"""),
 
@@ -476,6 +495,8 @@ def build_params(entities):
     if params["season"] is not None and params["year_from"] is None and params["year_to"] is None:
         params["year_from"] = params["year_to"] = params["season"]
     params["non_start"] = NON_START
+    params["max_stop_ms"] = MAX_STOP_MS
+    params["mechanical"] = MECHANICAL
     return params
 
 

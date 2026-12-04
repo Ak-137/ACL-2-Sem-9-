@@ -60,8 +60,9 @@ INTENTS = {
     },
     "constructor_performance": {
         "description": "How a team did: points, wins, podiums or reliability, in a season, a range of years or at a circuit.",
-        "scope": "Grand Prix results only; each car counts (two cars on the podium = two podiums); "
-                 "reliability = share of entries classified as finished.",
+        "scope": "Grand Prix results only; each car counts (two cars on the podium = two podiums); reliability is "
+                 "given two ways: the share of car starts classified as finished, and the share lost to a mechanical "
+                 "failure (Milestone 1's status groups).",
         "brief": {"row": "Constructor performance", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
         "queries": {
             "reliability": query("How reliable a team was: the share of its car starts that were classified as "
@@ -148,14 +149,15 @@ INTENTS = {
             ("Which driver gained the most places from the grid at Monza in 2021?", "most_gained"),
             ("Who took pole position at the 2023 Singapore Grand Prix?", "pole_sitter"),
             ("How many pole positions did Verstappen take in 2023?", "poles_count"),
-            ("How many times did Albon reach Q3 in 2023?", "q3"),
+            ("What was the qualifying order at the 2021 Monaco Grand Prix?", "qualifying_order"),
         ],
     },
     "pit_stops": {
         "description": "Pit stops and strategy: the fastest stop in a race, average stops per driver, "
                        "a driver's stops in a race or a season.",
         "scope": "Pit stops are recorded only for 2011-2024; a stop's duration is the time spent in the pit lane, "
-                 "not the stationary time.",
+                 "not the stationary time. Stops longer than 5 minutes are not counted: they are cars waiting in the "
+                 "pit lane during a red flag (and 3 long garage repairs, 2011-2023).",
         "brief": {"row": "Pit stops and strategy", "new_vs_ms2": True, "multi_hop": False, "multi_entity": True},
         "queries": {
             "fastest_stop": query("The fastest pit stop (shortest pit-lane time) in one race.", ["race"]),
@@ -187,7 +189,7 @@ INTENTS = {
                                   "team.", ["season"], ["nationality", "constructor"], "subgraph"),
         },
         "examples": [
-            ("Which drivers changed teams between 2020 and 2021?", "team_changes"),
+            ("Which drivers changed teams between 2022 and 2023?", "team_changes"),
             ("Who scored the most points in 2008?", "points_leader"),
             ("List the drivers who raced in 2024.", "drivers_list"),
             ("How many races were there in the 2021 season?", "race_count"),
@@ -237,7 +239,7 @@ INTENTS = {
             ("When and where did Verstappen make his F1 debut?", "debut"),
             ("How old was Vettel when he won his first race?", "age_first_win"),
             ("When was Lando Norris born?", "born"),
-            ("What nationality is Oscar Piastri?", "nationality"),
+            ("How many seasons did Räikkönen race in Formula 1?", "seasons"),
         ],
     },
     "out_of_scope": {
@@ -266,7 +268,7 @@ INTENTS = {
         "examples": [
             ("Predict Norris at the 2024 Miami Grand Prix.", "predict"),
             ("Will Leclerc finish on the podium at Monza in 2024 if he starts from 4th?", "predict"),
-            ("What are Albon's chances of a podium at the 2023 Canadian Grand Prix?", "predict"),
+            ("What are Piastri's chances of a podium on his debut at the 2023 Bahrain Grand Prix?", "predict"),
             ("Would Alonso get a podium at the 2023 Bahrain Grand Prix starting 5th, 0.4% off the fastest Q1 time?", "predict"),
         ],
     },

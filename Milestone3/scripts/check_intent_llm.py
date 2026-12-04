@@ -1,6 +1,6 @@
 """Step 2.4 check: the LLM intent classifier (method 2) on the same validation questions as the rules (step 2.3):
 the 44 examples (they are in the prompt: sanity only), the 6 paraphrases, the 22 stress questions, the 6 follow-ups
-(expected: follow_up) and the 4 query-selector NONE questions (for information).
+(expected: follow_up; asked after a previous question, as in a chat) and the 4 query-selector NONE questions.
 
 Run from the Milestone3 folder:   .venv\\Scripts\\python scripts\\check_intent_llm.py [model]
 Writes .export_run/intent_llm_<model>.json with every reply.
@@ -22,6 +22,9 @@ from retrieval.intents import INTENTS                                    # noqa:
 from retrieval.query_selector import make_llm                            # noqa: E402
 
 
+FOLLOW_UP_AFTER = "How many wins did Leclerc get in 2022?"
+
+
 def main():
     load_dotenv(M3 / ".env")
     model = sys.argv[1] if len(sys.argv) > 1 else "openai/gpt-oss-120b"
@@ -37,7 +40,8 @@ def main():
         right = 0
         print(f"=== {name} ({len(cases)})")
         for truth, question in cases:
-            result = classify_llm(llm, question, system)
+            previous = FOLLOW_UP_AFTER if name == "follow-ups" else None
+            result = classify_llm(llm, question, system, previous=previous)
             log.append({"set": name, "question": question, "truth": truth, **result})
             seconds.append(result["seconds"])
             tokens.append(result["tokens_in"])

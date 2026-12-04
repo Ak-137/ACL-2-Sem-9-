@@ -78,8 +78,10 @@ def classify(question, entities, use_entities=True):
     found = dict(entities.get("entities", {}))
     named = {slot for slot in ("driver", "driver2", "constructor", "circuit", "race") if slot in found} | \
             {slot for slot in entities.get("ambiguous", {})}
+    any_word = any(re.search(p, t) for rules in PATTERNS.values() for p, _ in rules) or re.search(METRIC, t) \
+        or re.search(RELIABILITY, t)
     if not named and not re.search(F1_WORDS, t):
-        return {"intent": "out_of_scope", "scores": {}, "fired": ["no F1 word and no F1 name"], "cue": False}
+        return {"intent": "out_of_scope", "scores": {}, "fired": ["no F1 word and no F1 name"], "cue": bool(any_word)}
     scores, fired = {intent: 0 for intent in ORDER}, []
 
     def add(intent, points, why):

@@ -17,7 +17,8 @@ Milestone3/
 │   ├── answers.py            # fixed messages (no data, out of scope, API error, rephrase) + direct reading of the rows
 │   ├── entities.py           # names + years -> IDs; typo matching; an ambiguous name -> a clarifying question
 │   ├── intent_rules.py       # method 1: rule-based intent classifier (keyword patterns + entity points, explainable)
-│   └── intent_llm.py         # method 2: LLM intent classifier (labels + descriptions + the 44 examples; follow_up / unsure)
+│   ├── intent_llm.py         # method 2: LLM intent classifier (labels + descriptions + the 44 examples; follow_up / unsure)
+│   └── dialogue.py           # one chat turn: clarifications, follow-ups, entity cache, intent -> query -> entities
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
@@ -27,7 +28,8 @@ Milestone3/
 │   ├── check_answers.py      # empty results -> 'no data'; the direct reading contains every returned value
 │   ├── check_entities.py     # entities of the 44 questions vs hand-written IDs; typos; clarifications
 │   ├── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
-│   └── check_intent_llm.py   # LLM classifier on the same validation questions
+│   ├── check_intent_llm.py   # LLM classifier on the same validation questions
+│   └── check_dialogue.py     # scripted conversations (follow-ups, pronouns, clarifications) for both methods
 ├── evaluation/
 │   ├── LABELLED_SET_GUIDE.md # how the labelled intent set is written (66 questions, independent of the examples)
 │   └── labelled_intents.csv  # the labelled intent set (6 per intent)

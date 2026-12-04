@@ -93,6 +93,8 @@ def load_lexicons(session):
         lex["races"][(r["y"], normalize(r["n"]))] = r["id"]
         lex["gp"][normalize(r["n"])].add(r["id"])
         lex["races_at"][(r["y"], r["c"])].append(r["id"])
+        lex.setdefault("race_circuit", {})[r["id"]] = r["c"]
+        lex.setdefault("race_year", {})[r["id"]] = r["y"]
         lex["names"][("race", r["id"])] = f"{r['y']} {r['n']} (round {r['rd']})"
     # words that are never typo candidates: ordinary question words + words of GP names and nationalities
     lex["common"] = set(COMMON_WORDS) | {w for name in lex["gp"] for w in name.split()} | \

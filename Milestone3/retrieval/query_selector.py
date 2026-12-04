@@ -30,27 +30,30 @@ Rules:
 - Reply with the query id only, nothing else.
 - Names, years and places in the question are filled into the query later; do not choose by them.
 - If no query answers exactly what is asked (the question asks for something none of them returns, or adds a
-  condition none of them has), reply NONE."""
+  condition none of them has), reply NONE.
+- If a previous question is given, the question may refer to it ("it", "there", "his"); pick the query for what the
+  question asks now."""
 
 
 def make_llm(model):
     return ChatGroq(model=model, temperature=0, max_tokens=512, max_retries=6, **MODEL_OPTIONS.get(model, {}))
 
 
-def build_messages(intent, question):
+def build_messages(intent, question, previous=None):
     spec = INTENTS[intent]
     options = "\n".join(f"- {query_id}: {q['description']}" for query_id, q in spec["queries"].items())
     return [SystemMessage(SYSTEM.format(intent=intent, description=spec["description"])),
-            HumanMessage(f"Queries:\n{options}\n\nQuestion: {question}")]
+            HumanMessage(f"Queries:\n{options}\n\n" + (f"Previous question: {previous}\n" if previous else "")
+                         + f"Question: {question}")]
 
 
-def choose_query(llm, intent, question):
+def choose_query(llm, intent, question, previous=None):
     """Returns {"query": a query id, or None = ask the user to rephrase, "reply", "seconds", "tokens_in", "tokens_out"}."""
     queries = INTENTS[intent]["queries"]
     if len(queries) <= 1:                                   # nothing to choose: no call
         return {"query": next(iter(queries), None), "reply": None, "seconds": 0.0, "tokens_in": 0, "tokens_out": 0}
     start = time.time()
-    message = llm.invoke(build_messages(intent, question))
+    message = llm.invoke(build_messages(intent, question, previous))
     reply = message.content.strip()
     cleaned = reply.strip("`'\". \n")
     usage = message.usage_metadata or {}

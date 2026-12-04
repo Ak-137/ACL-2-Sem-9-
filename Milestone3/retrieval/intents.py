@@ -66,7 +66,8 @@ INTENTS = {
         "brief": {"row": "Constructor performance", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
         "queries": {
             "reliability": query("How reliable a team was: the share of its car starts that were classified as "
-                                 "finished, optionally at one circuit or in a season or range of years.",
+                                 "finished and the share lost to a mechanical failure, optionally at one circuit or in a season or "
+                                 "range of years.",
                                  ["constructor"], ["circuit"] + YEARS),
             "podiums": query("How many podium finishes (1st to 3rd) a team's cars had, optionally at one circuit or "
                              "in a season or range of years.", ["constructor"], ["circuit"] + YEARS),

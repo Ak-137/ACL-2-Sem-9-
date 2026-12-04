@@ -24,8 +24,19 @@ Check the examples:   .venv\\Scripts\\python retrieval\\intents.py
 YEARS = ["season", "year_from", "year_to"]   # one season, or a range ("2014-2021", "before 2020", "since 2015")
 
 
-def query(description, required=(), optional=(), shows="value"):
-    return {"description": description, "required": list(required), "optional": list(optional), "shows": shows}
+def query(description, required=(), optional=(), shows="value", scope=None):
+    """scope: the query's own scope line, only where the intent's line does not fit it (decision D19)."""
+    return {"description": description, "required": list(required), "optional": list(optional), "shows": shows,
+            "scope": scope}
+
+
+SEASON_SCOPE = "Grand Prix seasons 1950-2024 as stored in the graph (sprint races are not included)."
+
+
+def scope_line(intent, query_id=None):
+    """The scope stated with an answer: the query's own line if it has one, else the intent's (D19)."""
+    own = INTENTS[intent]["queries"].get(query_id, {}).get("scope") if query_id else None
+    return own or INTENTS[intent].get("scope")
 
 
 INTENTS = {
@@ -183,11 +194,11 @@ INTENTS = {
         "brief": {"row": "Season and history", "new_vs_ms2": False, "multi_hop": True, "multi_entity": True},
         "queries": {
             "team_changes": query("Which drivers changed teams between two seasons.", ["year_from", "year_to"], [],
-                                  "subgraph"),
+                                  "subgraph", scope=SEASON_SCOPE),
             "points_leader": query("Who scored the most points in a season (drivers ranked by points).", ["season"]),
-            "race_count": query("How many races a season had.", ["season"]),
+            "race_count": query("How many races a season had.", ["season"], scope=SEASON_SCOPE),
             "drivers_list": query("List the drivers who raced in a season, optionally of one nationality or for one "
-                                  "team.", ["season"], ["nationality", "constructor"], "subgraph"),
+                                  "team.", ["season"], ["nationality", "constructor"], "subgraph", scope=SEASON_SCOPE),
         },
         "examples": [
             ("Which drivers changed teams between 2022 and 2023?", "team_changes"),

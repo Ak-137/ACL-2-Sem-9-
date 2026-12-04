@@ -4,7 +4,7 @@ A Streamlit assistant that answers Formula 1 questions from the Milestone 2 know
 the Milestone 1 podium model's predictions. The knowledge graph and the podium model supply the facts; the language
 model only turns those facts into sentences.
 
-> Status: **Phase 2 in progress** (Phase 1 done). Done: setup (5 of 5 checks), the 11 intents with their 47 queries (`retrieval/intents.py`), the Cypher templates (`retrieval/templates.py`, every example checked against the raw CSVs) the LLM that picks the query inside an intent (`retrieval/query_selector.py`), the answer messages (`retrieval/answers.py`) the entity extractor (`retrieval/entities.py`) and the two intent classifiers (`retrieval/intent_rules.py`, `retrieval/intent_llm.py`). Sections marked *(to do)* are filled in as the phases are finished.
+> Status: **Phase 3 in progress** (Phases 1-2 built; the labelled-set evaluation waits for the labelled questions). Done: setup (5 of 5 checks), the 11 intents with their 47 queries (`retrieval/intents.py`), the Cypher templates (`retrieval/templates.py`, every example checked against the raw CSVs) the LLM that picks the query inside an intent (`retrieval/query_selector.py`), the answer messages (`retrieval/answers.py`) the entity extractor (`retrieval/entities.py`) and the two intent classifiers (`retrieval/intent_rules.py`, `retrieval/intent_llm.py`). Sections marked *(to do)* are filled in as the phases are finished.
 
 ## Layout
 
@@ -18,7 +18,9 @@ Milestone3/
 │   ├── entities.py           # names + years -> IDs; typo matching; an ambiguous name -> a clarifying question
 │   ├── intent_rules.py       # method 1: rule-based intent classifier (keyword patterns + entity points, explainable)
 │   ├── intent_llm.py         # method 2: LLM intent classifier (labels + descriptions + the 44 examples; follow_up / unsure)
-│   └── dialogue.py           # one chat turn: clarifications, follow-ups, entity cache, intent -> query -> entities
+│   ├── dialogue.py           # one chat turn: clarifications, follow-ups, entity cache, intent -> query -> entities
+│   ├── answer_llm.py         # grounded prompt (persona + context + task) and the 3 answer models; failure -> rows read directly
+│   └── turn_log.py           # one JSON line per chat turn in logs/turns.jsonl
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
@@ -29,7 +31,8 @@ Milestone3/
 │   ├── check_entities.py     # entities of the 44 questions vs hand-written IDs; typos; clarifications
 │   ├── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
 │   ├── check_intent_llm.py   # LLM classifier on the same validation questions
-│   └── check_dialogue.py     # scripted conversations (follow-ups, pronouns, clarifications) for both methods
+│   ├── check_dialogue.py     # scripted conversations (follow-ups, pronouns, clarifications) for both methods
+│   └── check_answer_llm.py   # the 3 answer models on our 36 data questions; numbers not in the rows; forced failure
 ├── evaluation/
 │   ├── LABELLED_SET_GUIDE.md # how the labelled intent set is written (66 questions, independent of the examples)
 │   └── labelled_intents.csv  # the labelled intent set (6 per intent)

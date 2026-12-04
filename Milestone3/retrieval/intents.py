@@ -53,9 +53,9 @@ INTENTS = {
         },
         "examples": [
             ("How many podiums did Leclerc get in 2022?", "podiums"),
-            ("How many wins did Hamilton have at Silverstone before 2020?", "wins"),
+            ("How many wins did Lewis Hamilton have at Silverstone before 2020?", "wins"),
             ("What was Alonso's average finishing position at Monaco?", "avg_finish"),
-            ("List Verstappen's results at Interlagos.", "results_list"),
+            ("List Max Verstappen's results at Interlagos.", "results_list"),
         ],
     },
     "constructor_performance": {
@@ -236,7 +236,7 @@ INTENTS = {
                              "of seasons and starts.", ["driver"]),
         },
         "examples": [
-            ("When and where did Verstappen make his F1 debut?", "debut"),
+            ("When and where did Max Verstappen make his F1 debut?", "debut"),
             ("How old was Vettel when he won his first race?", "age_first_win"),
             ("When was Lando Norris born?", "born"),
             ("How many seasons did Räikkönen race in Formula 1?", "seasons"),

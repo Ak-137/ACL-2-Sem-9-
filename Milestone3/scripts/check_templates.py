@@ -28,9 +28,9 @@ from retrieval.templates import (MAX_STOP_MS, MECHANICAL, NON_START, SLOTS, TEMP
 # Entities of each example, written by hand as the extractor would find them (refs and years, resolved to IDs below)
 EXAMPLE_ENTITIES = {
     "How many podiums did Leclerc get in 2022?": {"driver": "leclerc", "season": 2022},
-    "How many wins did Hamilton have at Silverstone before 2020?": {"driver": "hamilton", "circuit": "silverstone", "year_to": 2019},
+    "How many wins did Lewis Hamilton have at Silverstone before 2020?": {"driver": "hamilton", "circuit": "silverstone", "year_to": 2019},
     "What was Alonso's average finishing position at Monaco?": {"driver": "alonso", "circuit": "monaco"},
-    "List Verstappen's results at Interlagos.": {"driver": "max_verstappen", "circuit": "interlagos"},
+    "List Max Verstappen's results at Interlagos.": {"driver": "max_verstappen", "circuit": "interlagos"},
     "How reliable was Williams between 2014 and 2021?": {"constructor": "williams", "year_from": 2014, "year_to": 2021},
     "How many points did Ferrari score in 2019?": {"constructor": "ferrari", "season": 2019},
     "How many wins did McLaren get at Monza?": {"constructor": "mclaren", "circuit": "monza"},
@@ -59,7 +59,7 @@ EXAMPLE_ENTITIES = {
     "How many fastest laps did Hamilton set in 2020?": {"driver": "hamilton", "season": 2020},
     "Which team set the most fastest laps in 2023?": {"season": 2023},
     "What is the fastest race lap ever recorded at Monza?": {"circuit": "monza"},
-    "When and where did Verstappen make his F1 debut?": {"driver": "max_verstappen"},
+    "When and where did Max Verstappen make his F1 debut?": {"driver": "max_verstappen"},
     "How old was Vettel when he won his first race?": {"driver": "vettel"},
     "When was Lando Norris born?": {"driver": "norris"},
     "How many seasons did Räikkönen race in Formula 1?": {"driver": "raikkonen"},
@@ -147,13 +147,13 @@ def csv_answer(question, c, e):
     if question.startswith("How many podiums did Leclerc"):
         d = years(drv, e)
         return {"podiums": d[d.position <= 3].raceId.nunique(), "starts": d.raceId.nunique()}
-    if question.startswith("How many wins did Hamilton"):
+    if question.startswith("How many wins did Lewis Hamilton"):
         d = years(drv[drv.circuitId == e["circuit"]], e)
         return {"wins": d[d.position == 1].raceId.nunique(), "starts": d.raceId.nunique()}
     if question.startswith("What was Alonso's average"):
         d = drv[drv.circuitId == e["circuit"]]
         return {"avg_finish": round(d.positionOrder.mean(), 2), "starts": d.raceId.nunique()}
-    if question.startswith("List Verstappen's results"):
+    if question.startswith("List Max Verstappen's results"):
         return {"total_results": len(drv[drv.circuitId == e["circuit"]])}
     if question.startswith("How reliable was Williams"):
         d = years(team, e)
@@ -231,7 +231,7 @@ def csv_answer(question, c, e):
         d["secs"] = d.fastestLapTime.map(lap_seconds)
         best = d.loc[d.secs.idxmin()]
         return {"driver": best.full, "lap_time": best.fastestLapTime}
-    if question.startswith("When and where did Verstappen"):
+    if question.startswith("When and where did Max Verstappen"):
         first = drv.sort_values("date").iloc[0]
         return {"race": first["name"], "season": int(first.year)}
     if question.startswith("How old was Vettel"):

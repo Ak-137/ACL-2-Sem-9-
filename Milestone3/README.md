@@ -4,7 +4,7 @@ A Streamlit assistant that answers Formula 1 questions from the Milestone 2 know
 the Milestone 1 podium model's predictions. The knowledge graph and the podium model supply the facts; the language
 model only turns those facts into sentences.
 
-> Status: **Phase 2 in progress** (Phase 1 done). Done: setup (5 of 5 checks), the 11 intents with their 47 queries (`retrieval/intents.py`), the Cypher templates (`retrieval/templates.py`, every example checked against the raw CSVs) the LLM that picks the query inside an intent (`retrieval/query_selector.py`), the answer messages (`retrieval/answers.py`) and the entity name lists (`retrieval/entities.py`). Sections marked *(to do)* are filled in as the phases are finished.
+> Status: **Phase 2 in progress** (Phase 1 done). Done: setup (5 of 5 checks), the 11 intents with their 47 queries (`retrieval/intents.py`), the Cypher templates (`retrieval/templates.py`, every example checked against the raw CSVs) the LLM that picks the query inside an intent (`retrieval/query_selector.py`), the answer messages (`retrieval/answers.py`) the entity extractor (`retrieval/entities.py`) and the two intent classifiers (`retrieval/intent_rules.py`, `retrieval/intent_llm.py`). Sections marked *(to do)* are filled in as the phases are finished.
 
 ## Layout
 
@@ -16,7 +16,8 @@ Milestone3/
 │   ├── query_selector.py     # the LLM picks which query of the intent answers the question (or NONE -> rephrase)
 │   ├── answers.py            # fixed messages (no data, out of scope, API error, rephrase) + direct reading of the rows
 │   ├── entities.py           # names + years -> IDs; typo matching; an ambiguous name -> a clarifying question
-│   └── intent_rules.py       # method 1: rule-based intent classifier (keyword patterns + entity points, explainable)
+│   ├── intent_rules.py       # method 1: rule-based intent classifier (keyword patterns + entity points, explainable)
+│   └── intent_llm.py         # method 2: LLM intent classifier (labels + descriptions + the 44 examples; follow_up / unsure)
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
@@ -25,7 +26,8 @@ Milestone3/
 │   ├── check_query_selector.py  # accuracy of the LLM query selector per model
 │   ├── check_answers.py      # empty results -> 'no data'; the direct reading contains every returned value
 │   ├── check_entities.py     # entities of the 44 questions vs hand-written IDs; typos; clarifications
-│   └── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
+│   ├── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
+│   └── check_intent_llm.py   # LLM classifier on the same validation questions
 ├── evaluation/
 │   ├── LABELLED_SET_GUIDE.md # how the labelled intent set is written (66 questions, independent of the examples)
 │   └── labelled_intents.csv  # the labelled intent set (6 per intent)

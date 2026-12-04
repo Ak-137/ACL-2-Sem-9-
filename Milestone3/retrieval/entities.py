@@ -22,6 +22,8 @@ from collections import defaultdict
 CONSTRUCTOR_ALIASES = {"redbull": "red_bull", "red bull racing": "red_bull", "mercedes amg": "mercedes", "merc": "mercedes",
                        "aston": "aston_martin", "alpha tauri": "alphatauri", "toro rosso": "toro_rosso",
                        "haas": "haas", "alpine": "alpine", "sauber": "sauber", "racing point": "racing_point"}
+# surnames that are also ordinary words: matched only when written with a capital ("Driver", not "which driver")
+ORDINARY_WORD_SURNAMES = {"driver", "may", "speed", "love", "green", "rose", "bell", "brown"}
 CIRCUIT_ALIASES = {"interlagos": "interlagos", "monaco": "monaco", "spa": "spa", "cota": "americas",
                    "yas marina": "yas_marina", "albert park": "albert_park", "baku": "baku", "jeddah": "jeddah"}
 
@@ -116,6 +118,8 @@ def extract(text, lex):
     for name, ids in find_names(text, lex["driver"]):
         if " " not in name and name in lex["constructor"]:      # "Williams", "McLaren": the team, not a 1960s driver
             continue
+        if name in ORDINARY_WORD_SURNAMES and not re.search(rf"\b{name.capitalize()}\b", text):
+            continue                                            # "which driver gained..." is not Paddy Driver
         narrowed = {i for i in ids if raced_in(lex, i, years)} or ids
         drivers.append((name, narrowed))
     # order of appearance in the question decides driver / driver2

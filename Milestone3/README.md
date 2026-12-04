@@ -15,7 +15,8 @@ Milestone3/
 │   ├── templates.py          # one parameterised Cypher template per query (+ subgraph queries for list answers)
 │   ├── query_selector.py     # the LLM picks which query of the intent answers the question (or NONE -> rephrase)
 │   ├── answers.py            # fixed messages (no data, out of scope, API error, rephrase) + direct reading of the rows
-│   └── entities.py           # names + years -> IDs; typo matching; an ambiguous name -> a clarifying question
+│   ├── entities.py           # names + years -> IDs; typo matching; an ambiguous name -> a clarifying question
+│   └── intent_rules.py       # method 1: rule-based intent classifier (keyword patterns + entity points, explainable)
 ├── scripts/
 │   ├── export_ms1_model.py   # run once: saves the MS1 model + feature table (already done; outputs are committed)
 │   ├── build_graph.py        # builds the Milestone 2 graph in Neo4j (schema unchanged)
@@ -23,7 +24,8 @@ Milestone3/
 │   ├── check_templates.py    # runs every example question and compares the answer with the raw CSVs (pandas)
 │   ├── check_query_selector.py  # accuracy of the LLM query selector per model
 │   ├── check_answers.py      # empty results -> 'no data'; the direct reading contains every returned value
-│   └── check_entities.py     # entities of the 44 questions vs hand-written IDs; typos; clarifications
+│   ├── check_entities.py     # entities of the 44 questions vs hand-written IDs; typos; clarifications
+│   └── check_intent_rules.py # rule-based classifier on the 44, the paraphrases and a stress set (3 variants)
 ├── evaluation/
 │   ├── LABELLED_SET_GUIDE.md # how the labelled intent set is written (66 questions, independent of the examples)
 │   └── labelled_intents.csv  # the labelled intent set (6 per intent)

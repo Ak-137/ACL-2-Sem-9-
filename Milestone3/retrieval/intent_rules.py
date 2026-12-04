@@ -7,6 +7,8 @@ How it decides:
      constructor_performance ...).
   3. The intent with the most points wins. A tie is settled by a fixed order, most specific intent first.
   4. No points at all -> None: the assistant asks the user to rephrase (same rule as the LLM classifier).
+"cue" says whether any intent WORD fired (not only names). No cue + a cached intent = a follow-up ("And in 2020?",
+"What about Norris?"), handled by the follow-up logic (D15) before this result is used.
 
 classify() also returns the points and the patterns that fired, so every decision can be explained.
 """
@@ -23,7 +25,7 @@ PATTERNS = {
     ],
     "predict_podium": [
         (r"\bpredict\w*|\bchances?\b|\blikely\b|\bprobabilit\w*|\bforecast\w*|\bodds\b", 3),
-        (r"\b(will|would|can|could)\b.*\b(podium|top 3|top three)\b", 3),
+        (r"\b(will|would|can|could|going to|gonna)\b.*\b(podium|top 3|top three)\b", 3),
     ],
     "pit_stops": [
         (r"\bpit\b|\bpits\b|\bpitted\b|\bpit[- ]?stops?\b|\bpitstops?\b|\bpit lane\b", 3),
@@ -36,16 +38,18 @@ PATTERNS = {
         (r"\bpoles?\b|\bpole position|\bpole sitter|\bpolesitter", 3),
         (r"\bqualif\w*", 2),
         (r"\bq[123]\b", 2),
-        (r"\bgrid\b|\bplaces gained\b|\bgained\b.*\b(places|positions)\b|\bstarting (order|positions?)\b", 2),
+        (r"\bgrid\b|\bplaces gained\b|\bgained\b.*\b(places|positions)\b|\bstarting (order|positions?)\b"
+         r"|\bstart(ed|s)? (first|on the front row|from the front|at the front)\b|\bfront row\b", 2),
     ],
     "head_to_head": [
         (r"\bteam-?mates?\b|\bout-?qualif\w*|\bahead\b|\bbeat\b|\bversus\b|\bvs\.?\b|\bhead[- ]to[- ]head\b|\bcompar\w*", 1),
     ],
     "season_history": [
         (r"\bchanged teams\b|\bswitch\w* teams\b|\bmoved (to new )?teams\b|\bteam changes\b|\bchanged (their )?team", 3),
-        (r"\bmost points\b|\bpoints leader|\bstandings\b|\bchampion(ship)?\b|\btop scorer", 2),
+        (r"\bmost points\b|\bpoints leader|\bstandings\b|\bchampion(ship)?\b|\btop scorer|\bpoints table\b"
+         r"|\btop(ped)? the (table|standings)\b|\bleaderboard\b", 2),
         (r"\bhow many races\b.*\b(season|there|calendar)\b|\bcalendar\b|\bnumber of races\b", 2),
-        (r"\b(which|list|all|the) (the )?drivers\b.*\b(raced|competed|took part|were there|on the grid|drove)", 2),
+        (r"\b(which|list|all|the) (the )?(\w+ )?drivers\b.*\b(raced|competed|took part|were there|on the grid|drove)", 2),
     ],
     "race_facts": [
         (r"\b(races|grands? prix) (were |was )?(held|hosted|run)\b|\bhosted\b|\bheld at\b", 3),
@@ -75,7 +79,7 @@ def classify(question, entities, use_entities=True):
     named = {slot for slot in ("driver", "driver2", "constructor", "circuit", "race") if slot in found} | \
             {slot for slot in entities.get("ambiguous", {})}
     if not named and not re.search(F1_WORDS, t):
-        return {"intent": "out_of_scope", "scores": {}, "fired": ["no F1 word and no F1 name"]}
+        return {"intent": "out_of_scope", "scores": {}, "fired": ["no F1 word and no F1 name"], "cue": False}
     scores, fired = {intent: 0 for intent in ORDER}, []
 
     def add(intent, points, why):
@@ -89,6 +93,7 @@ def classify(question, entities, use_entities=True):
                 add(intent, points, f"'{m.group(0)}'")
     metric = re.search(METRIC, t)
     reliability = re.search(RELIABILITY, t)
+    cue = bool(fired or metric or reliability)
     if use_entities:
         drivers = {"driver", "driver2"} & named
         if len(drivers) == 2:
@@ -115,7 +120,7 @@ def classify(question, entities, use_entities=True):
             add("constructor_performance", 3, f"'{reliability.group(0)}'")
     best = max(scores.values())
     if best == 0:
-        return {"intent": None, "scores": scores, "fired": fired}
+        return {"intent": None, "scores": scores, "fired": fired, "cue": cue}
     top = [intent for intent in ORDER if scores[intent] == best]
     return {"intent": top[0], "scores": {k: v for k, v in scores.items() if v}, "fired": fired,
-            "tie": top if len(top) > 1 else None}
+            "tie": top if len(top) > 1 else None, "cue": cue}

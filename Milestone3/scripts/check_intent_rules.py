@@ -47,6 +47,8 @@ STRESS = [
     ("predict_podium", "Is Sainz going to finish top three in Singapore 2023?"),
 ]
 
+FOLLOW_UPS = ["And in 2020?", "What about Norris?", "2021?", "How about at Monza?", "And Ferrari?", "What about him in 2019?"]
+
 
 def main():
     config = {}
@@ -78,6 +80,10 @@ def main():
                 print(f"  [{label}] {question}\n          truth {truth} | got {main_result['intent'] or 'rephrase'}"
                       f" | tie {main_result.get('tie')} | {'; '.join(main_result['fired']) or 'nothing fired'}")
         print("  " + " | ".join(f"{k} {v}/{len(cases)}" for k, v in right.items()) + f" | ties {ties}")
+    print("=== follow-ups: no intent word -> cue False (the follow-up logic, D15, keeps the cached intent)")
+    for question in FOLLOW_UPS:
+        result = classify(question, extract(question, lex))
+        print(f"  [{'OK' if not result['cue'] else 'CUE'}] {question} -> cue {result['cue']} | {result['intent'] or 'rephrase'}")
     print("=== query-selector NONE questions (intent label for information only)")
     for truth, question, _ in NONE_CASES:
         result = classify(question, extract(question, lex))
